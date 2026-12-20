@@ -1,10 +1,16 @@
-# Chave da API do Gemini (cada pessoa cria a sua; nunca versionar)
+# Credenciais: cada pessoa cria o seu credenciais.txt a partir de credenciais.exemplo.txt. Nunca versionar.
+credenciais.txt
 gemini_api_key.txt
+
+# IDEs
+.idea/
+.vscode/
 
 # Python / Jupyter
 __pycache__/
 .ipynb_checkpoints/
 *.pyc
 
-# Dados locais (a ingestão baixa direto do Kaggle)
+# CSVs: só os exportados pelos notebooks para a pasta dados/ entram no repositório
 *.csv
+!dados/**/*.csv

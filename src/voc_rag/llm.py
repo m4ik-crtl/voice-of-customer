@@ -20,6 +20,8 @@ import time
 from google import genai
 from google.genai import errors, types
 
+from .observabilidade import traceable
+
 
 class TodosModelosFalharam(RuntimeError):
     def __init__(self, historico):
@@ -52,6 +54,7 @@ class GeminiRotativo:
         self.intervalo_min_s = intervalo_min_s
         self.bloqueado_ate = {}
         self.ultima_chamada = {}
+        self.chave_invalida = None   # preenchido se a API recusar a chave (401/403): o pipeline cai no modo extrativo
 
     def _respeitar_intervalo(self, modelo):
         if self.intervalo_min_s > 0:
@@ -60,8 +63,11 @@ class GeminiRotativo:
                 time.sleep(falta)
         self.ultima_chamada[modelo] = time.time()
 
+    @traceable(run_type="llm", name="gemini_rotativo", metadata={"ls_provider": "google_genai"})
     def gerar_json(self, prompt: str, system: str, schema, temperature: float = 0.1) -> dict:
         historico = []
+        if self.chave_invalida:
+            raise TodosModelosFalharam([{"status": "chave_invalida", "motivo": self.chave_invalida}])
         config = types.GenerateContentConfig(
             system_instruction=system,
             temperature=temperature,
@@ -82,18 +88,28 @@ class GeminiRotativo:
                         u = r.usage_metadata
                         historico.append({"modelo": modelo, "status": "ok", "ms": int((time.time() - t0) * 1000), "rodada": rodada})
                         self.bloqueado_ate.pop(modelo, None)
+                        t_in = int(getattr(u, "prompt_token_count", 0) or 0)
+                        t_out = int(getattr(u, "candidates_token_count", 0) or 0)
                         return {
                             "dados": dados,
                             "modelo": modelo,
-                            "tokens_entrada": int(getattr(u, "prompt_token_count", 0) or 0),
-                            "tokens_saida": int(getattr(u, "candidates_token_count", 0) or 0),
+                            "tokens_entrada": t_in,
+                            "tokens_saida": t_out,
                             "historico": historico,
+                            # formato reconhecido pelo LangSmith para contabilizar tokens
+                            "usage_metadata": {"input_tokens": t_in, "output_tokens": t_out, "total_tokens": t_in + t_out},
+                            "ls_model_name": modelo,
                         }
                     except errors.APIError as e:
                         codigo = getattr(e, "code", None)
                         historico.append({"modelo": modelo, "status": f"erro_{codigo}", "ms": int((time.time() - t0) * 1000), "rodada": rodada})
                         if codigo in (401, 403):
-                            raise
+                            # chave inválida, revogada ou vazada: trocar de modelo não resolve
+                            self.chave_invalida = str(getattr(e, "message", "") or e)[:200]
+                            print(f"⛔ A API do Gemini recusou a chave ({codigo}): {self.chave_invalida}\n"
+                                  "   Gere uma nova em https://aistudio.google.com/apikey e atualize o credenciais.txt. "
+                                  "Até lá, o pipeline segue em modo extrativo.")
+                            raise TodosModelosFalharam(historico)
                         if codigo == 429:
                             atraso = _atraso_sugerido(e) or 2 ** (tentativa + 1)
                             if atraso <= self.espera_max_s and tentativa < self.tentativas_429:

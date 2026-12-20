@@ -1,7 +1,9 @@
 # Dependências instaladas pelos próprios notebooks (%pip) no Databricks Free Edition.
-# Spark, Delta Lake, pandas, numpy, scipy e MLflow já vêm no runtime do Databricks.
-kagglehub
-sentence-transformers
-faiss-cpu
-google-genai
-snowballstemmer
+# Spark, Delta Lake, pandas, numpy, scipy, pydantic, ipywidgets e MLflow já vêm no runtime do Databricks.
+kagglehub            # download do dataset da Olist (notebook 01)
+sentence-transformers  # embeddings e cross-encoder de re-ranking
+faiss-cpu            # índice vetorial
+google-genai         # Gemini (geração, interpretação, agente e juiz)
+snowballstemmer      # radicalização em português para o BM25
+langsmith            # tracing e observabilidade (opcional, ativado pela chave em credenciais.txt)
+markdown             # renderização das respostas na interface de conversa (notebook 07)

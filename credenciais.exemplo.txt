@@ -1,0 +1,26 @@
+# =====================================================================================
+# Credenciais do projeto Voice of Customer RAG
+# =====================================================================================
+# 1. Copie este arquivo para "credenciais.txt", na RAIZ do repositório (mesma pasta deste arquivo).
+#    - No Databricks: abra a pasta Git do repositório > botão "Create" > "File" (ou "Import" > arraste o arquivo),
+#      com o nome exato credenciais.txt.
+# 2. Preencha os valores depois do sinal de igual, sem aspas e sem espaços.
+# 3. Pronto: todos os notebooks leem o arquivo sozinhos. Não é preciso preencher widgets nem reexecutar nada.
+#
+# O arquivo credenciais.txt está no .gitignore: ele NUNCA é enviado ao GitHub.
+# Linhas começando com # são comentários. Deixe em branco o que você não tiver.
+# =====================================================================================
+
+# Google AI Studio (gratuito): https://aistudio.google.com/apikey  -> "Create API key"
+# Sem esta chave o pipeline funciona em modo extrativo (sem geração por LLM) e o notebook 06 não roda o juiz.
+GEMINI_API_KEY=
+
+# LangSmith (opcional, gratuito): https://smith.langchain.com -> Settings -> API Keys -> "Create API Key"
+# Com a chave, cada pergunta vira um trace navegável no projeto abaixo (interpretação, busca, geração, agente).
+LANGSMITH_API_KEY=
+LANGSMITH_PROJECT=voice-of-customer-rag
+
+# Kaggle (opcional): https://www.kaggle.com/settings -> "API" -> "Create New Token"
+# O dataset da Olist é público e costuma baixar sem credencial; preencha só se o download pedir autenticação.
+KAGGLE_USERNAME=
+KAGGLE_KEY=
