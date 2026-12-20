@@ -193,10 +193,28 @@ def latencia_por_etapa(logs, nome="latencia_por_etapa"):
     ax.set_xlabel("Segundos (mediana por pergunta)")
     _eixo_limpo(ax)
     tok_e, tok_s = int(logs["tokens_entrada"].sum()), int(logs["tokens_saida"].sum())
-    _titulo(fig, "Onde o tempo de resposta é gasto",
-            f"{len(logs)} perguntas do notebook 05 · {br(tok_e, 0)} tokens de entrada e {br(tok_s, 0)} de saída no total")
+    sub = f"{len(logs)} perguntas · {br(tok_e, 0)} tokens de entrada, {br(tok_s, 0)} de saída"
+    falhas = _falhas_llm(logs)
+    if falhas:
+        sub += f" · {falhas} falhas do Gemini contornadas pela rotação"
+    _titulo(fig, "Onde o tempo de resposta é gasto", sub)
     fig.tight_layout(rect=(0, 0, 1, 0.84))
     return salvar(fig, nome)
+
+
+def _falhas_llm(logs) -> int:
+    """Conta tentativas que falharam (erro_429, erro_503, erro_504...) no histórico da rotação de modelos."""
+    import json
+    if "historico_modelos" not in logs.columns:
+        return 0
+    n = 0
+    for h in logs["historico_modelos"].dropna():
+        try:
+            itens = json.loads(h) if isinstance(h, str) else list(h)
+        except (ValueError, TypeError):
+            continue
+        n += sum(1 for e in itens if isinstance(e, dict) and str(e.get("status", "")).startswith("erro"))
+    return n
 
 
 # ---------------------------------------------------------------- notebook 06 (avaliação)
@@ -261,8 +279,12 @@ def qualidade_vs_latencia(df_resultado, nome="qualidade_vs_latencia"):
         ax.spines[lado].set_visible(False)
     ax.grid(True, color=GRADE, lw=0.8)
     ax.set_axisbelow(True)
-    _titulo(fig, "Qualidade × tempo de busca",
-            "O re-ranking custa cerca de 1 s por consulta — pequeno perto dos segundos da chamada ao LLM")
+    if ESTRATEGIA_ADOTADA in d.index and "hibrida" in d.index:
+        extra = (float(d.at[ESTRATEGIA_ADOTADA, "latência média (ms)"]) - float(d.at["hibrida", "latência média (ms)"])) / 1000
+        sub = f"O re-ranking acrescenta cerca de {br(extra, 1)} s por consulta — pouco perto do tempo das chamadas ao LLM"
+    else:
+        sub = "Latência média de cada estratégia nas consultas de referência"
+    _titulo(fig, "Qualidade × tempo de busca", sub)
     fig.tight_layout(rect=(0, 0, 1, 0.84))
     return salvar(fig, nome)
 
