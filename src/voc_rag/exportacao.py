@@ -5,6 +5,7 @@ push pela interface Git do Databricks. Limites respeitados: tabelas grandes da B
 bloqueia arquivos acima de 100 MB) e as tabelas grandes ganham também uma amostra pequena, que o GitHub mostra como
 tabela no navegador.
 """
+import json
 import os
 
 from .config import achar_raiz
@@ -31,6 +32,11 @@ def _gravar(df, destino, amostra, amostra_extra):
         pdf = (df.limit(amostra) if amostra else df).toPandas()
     else:
         pdf = df.head(amostra) if amostra else df
+    pdf = pdf.copy()
+    for col in pdf.columns:   # listas/arrays (ex.: review_ids) viram JSON legível, não a representação do numpy
+        if pdf[col].map(lambda v: hasattr(v, "__len__") and not isinstance(v, (str, bytes))).any():
+            pdf[col] = pdf[col].map(lambda v: json.dumps(list(v), ensure_ascii=False)
+                                    if hasattr(v, "__len__") and not isinstance(v, (str, bytes)) else v)
     pdf.to_csv(destino, index=False, encoding="utf-8")
     msg = f"✅ {os.path.relpath(destino, achar_raiz())}: {len(pdf):,} linhas, {os.path.getsize(destino) / 1e6:.1f} MB"
     if amostra_extra:
