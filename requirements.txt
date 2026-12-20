@@ -1,0 +1,7 @@
+# Dependências instaladas pelos próprios notebooks (%pip) no Databricks Free Edition.
+# Spark, Delta Lake, pandas, numpy, scipy e MLflow já vêm no runtime do Databricks.
+kagglehub
+sentence-transformers
+faiss-cpu
+google-genai
+snowballstemmer

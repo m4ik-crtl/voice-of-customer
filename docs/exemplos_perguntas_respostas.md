@@ -1,47 +1,47 @@
 # Exemplos de perguntas e respostas (execução de validação)
 
-Saída do notebook `05_pipeline_rag_e_guardrails.ipynb` executado sobre a base completa (40.518 avaliações indexadas), com o Gemini (rotação de modelos; nesta execução respondeu o `gemini-3.5-flash-lite`, porque os modelos anteriores da rotação estavam sobrecarregados), prompt `v2.1-2026-12-20`, `threshold=0.50`, `min_evidencias=3`, `top_k=8`.
+Saída do notebook `05_pipeline_rag_e_guardrails.ipynb` sobre a base completa (40.518 avaliações), com busca **híbrida + re-ranking**, prompt `v2.3-2026-12-20`, `threshold=0.40`, `min_score_rerank=-3.0`, `min_score_rerank_top=-1.0`, `min_evidencias=3`, `top_k=8`. Nesta execução respondeu o `gemini-3.5-flash-lite` (os modelos anteriores da rotação estavam sobrecarregados).
 
-Cada resposta cita as avaliações no formato `[review_id | Nota X/5]`; a tabela abaixo de cada resposta lista as evidências enviadas ao modelo (E1..E8), com a similaridade de cosseno e a situação da entrega.
+Cada resposta cita as avaliações no formato `[review_id | Nota X/5]`. A linha *consultas de busca* mostra como a pergunta foi transformada (perguntas amplas são decompostas em consultas focadas). A tabela de cada resposta lista as evidências enviadas ao modelo, com a consulta que as encontrou, a similaridade de cosseno e a nota do re-ranking.
 
 ## Quais são os principais problemas relatados pelos clientes em suas avaliações?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 79178 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 6856 ms`
 
-`consulta_busca: tive problemas com o pedido produto estragado entrega atrasou pessima qualidade`
+`consultas de busca: o produto atrasou e não chegou no prazo | o produto veio com defeito ou estragado | recebi o produto errado ou diferente do anúncio | o atendimento não resolveu meu problema`
 
 #### Resumo Executivo
-Nas avaliações recuperadas de notas 1 e 2, os clientes destacam problemas recorrentes relacionados a atrasos e falhas na entrega, envio de produtos errados, baixa qualidade ou insatisfação com os itens recebidos, além de dificuldades no atendimento e suporte para trocas.
+Nas avaliações recuperadas, os principais problemas relatados pelos clientes englobam falhas na entrega e atrasos, recebimento de produtos com defeito ou danificados, envio de itens incorretos ou divergentes do anúncio, além de mau atendimento e falta de resolução para os problemas apresentados.
 
 #### Principais Padrões Identificados
-1. **Problemas de Entrega e Atrasos** — Vários relatos apontam atrasos significativos na entrega, falta de atualizações sobre o status do pedido e falhas na comunicação logística. [2bd732636f0adadc728f724090f68a28 | Nota 1/5] [5a639e6a8139095bbc3ce2b63b349f8c | Nota 1/5] [eab7ff84dba1cfad97a5b461d2100393 | Nota 2/5] [3d343f69ae2605d26202208f7df10373 | Nota 1/5] [97dcdbd470c857c72b04aab2db9e7377 | Nota 1/5]
-2. **Envio de Produto Incorreto e Falhas de Troca** — Clientes relatam ter recebido itens incorretos e enfrentado barreiras ou ineficiência do sistema para realizar trocas e obter suporte. [0c4648b0b619f877a57bc44ff0121f1c | Nota 1/5] [5042844715eb6e208014991ab74ac8c5 | Nota 1/5]
-3. **Insatisfação com a Qualidade do Produto** — Há menções de produtos frágeis, com desempenho insatisfatório ou que não correspondem às expectativas descritas. [2bd732636f0adadc728f724090f68a28 | Nota 1/5] [21e25307228a79be50002e962b86ac51 | Nota 2/5]
+1. **Atrasos e falhas na entrega** — Clientes relatam que os produtos não chegam no prazo estipulado e que há falta de justificativas por parte da empresa sobre o atraso, além de casos em que o pedido sequer foi entregue. [48b3ce236ea9d35a4850ea94ca9ca38f | Nota 2/5] [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] [8ef111f19df837b8d691492e9165d1b5 | Nota 1/5]
+2. **Produto com defeito ou divergente do anúncio** — Foram reportados itens recebidos com defeito de fabricação, amassados, ou produtos totalmente diferentes do que foi divulgado nas fotos e descrições do anúncio. [d03d0d6dd3bfa65212e1f12ae7c0de8e | Nota 1/5] [b4c6af5bce6dc2f4010f934bad9102fd | Nota 1/5] [2968e46e7843c288808aec153f47c708 | Nota 2/5] [82b5138b179fb9617ef2a306c17e2156 | Nota 1/5]
+3. **Falha no pós-venda e atendimento** — Os consumidores apontam dificuldades na realização de trocas, mau atendimento por parte de canais de suporte e reclamações sem solução. [d03d0d6dd3bfa65212e1f12ae7c0de8e | Nota 1/5] [6dcf665855761aabe8853ff99498a892 | Nota 1/5] [8ef111f19df837b8d691492e9165d1b5 | Nota 1/5]
 
 #### Evidências de Destaque
-- "Não gostei da qualidade do produto, muito frágil." [2bd732636f0adadc728f724090f68a28 | Nota 1/5] — Demonstra insatisfação direta com a qualidade e durabilidade do item.
-- "O produto veio errado." [0c4648b0b619f877a57bc44ff0121f1c | Nota 1/5] — Evidencia falha no processo de separação e envio do pedido.
-- "não consegui efetuar a troca, devido a ineficiência do sistema" [5042844715eb6e208014991ab74ac8c5 | Nota 1/5] — Aponta uma barreira no pós-venda para a resolução de problemas.
-- "tiveram um problema de logistica, e iriam cancelar a entrega" [97dcdbd470c857c72b04aab2db9e7377 | Nota 1/5] — Ilustra falha grave na gestão logística e comunicação com o consumidor.
+- "O produto veio com defeito e não foi possível trocar" [d03d0d6dd3bfa65212e1f12ae7c0de8e | Nota 1/5] — Evidencia a insatisfação dupla com o item defeituoso e a impossibilidade de realizar a troca.
+- "Me enviaram o produto errado.diferente do anuncio." [b4c6af5bce6dc2f4010f934bad9102fd | Nota 1/5] — Ilustra claramente o erro no envio do item em desacordo com o que foi ofertado.
+- "O produto não foi recebido no prazo sem nenhuma justificativa" [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] — Destaca a falta de comunicação e transparência com o cliente diante de um atraso.
+- "ainda não recebi , ja fiz varias reclamações e o stark não resolve meu problema" [8ef111f19df837b8d691492e9165d1b5 | Nota 1/5] — Demonstra o impacto negativo da ausência de resolução para um pedido não entregue.
 
 #### Recomendação Prática
-Revisar os processos de conferência de expedição para evitar o envio de produtos errados e aprimorar a comunicação proativa sobre o status das entregas e os canais de suporte para trocas.
+Revisar os processos de controle de qualidade no envio para evitar o envio de itens incorretos ou danificados, além de aprimorar o monitoramento logístico e o tempo de resposta do suporte ao cliente nas solicitações de troca.
 
 #### Limitações
-A análise é baseada em uma amostra reduzida de avaliações recuperadas por similaridade, não representando a totalidade da base de dados do e-commerce.
+A análise baseia-se em uma amostra reduzida de 8 avaliações recuperadas por similaridade, não permitindo dimensionar a frequência total desses problemas em toda a base do e-commerce.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota               categoria status_entrega                                                                                                                                                                                           comentario
-0     E1        0.7479  2bd732636f0adadc728f724090f68a28     1               papelaria       no_prazo    Não gostei da qualidade do produto, muito frágil. Sem contar que tive vários problemas com a entrega. O prazo era de 14 dias e chegou quase um mês depois é ninguém me atualizava sobre o atraso.
-1     E2        0.7157  0c4648b0b619f877a57bc44ff0121f1c     1               telefonia       atrasado                                                                                                          O produto veio errado. o que é um transtorno visto que tive vários problemas com a entrega.
-2     E3        0.7138  5042844715eb6e208014991ab74ac8c5     1               telefonia       no_prazo                                                  Produto errado. Além de receber o produto errado, não consegui efetuar a troca, devido a ineficiência do sistema, que não oferece ajuda suficiente.
-3     E4        0.6964  21e25307228a79be50002e962b86ac51     2               telefonia       no_prazo  A entrega ocorreu dentro do prazo, destarte, o prazo máximo estipulado, quase me fez desistir da compra. O produto não atendeu minhas expectativas: som péssimo; foco não ajusta; causa tonturas...
-4     E5        0.6827  5a639e6a8139095bbc3ce2b63b349f8c     1              perfumaria       atrasado                         O prazo estava para o dia 10.11.2017 e até o momento eu não tive nenhum retorno da loja para dizer qual foi o problema com a entrega. Ainda aguardo o produto que eu paguei.
-5     E6        0.6792  eab7ff84dba1cfad97a5b461d2100393     2               papelaria       no_prazo                            O produto demorou muito a chegar quase um mês.Por mim já ter comprado em outros site com entrega rápidas, antes até do previsto essa infelizmente me deixou insatisfeita.
-6     E7        0.6698  3d343f69ae2605d26202208f7df10373     1                   bebes       no_prazo                                 Preço do frente abusivo, prazo de entrega demorado e confuso, disseram que era pra eu cancelar a compra por problemas na entrega e dias depois entregaram o produto.
-7     E8        0.6650  97dcdbd470c857c72b04aab2db9e7377     1  informatica_acessorios   nao_entregue       Descaso. Depois de 25 dias esperando pelo meu produto, fui informado que tiveram um problema de logistica, e iriam cancelar a entrega, porque não avisaram antes, quero meu dinheiro de volta.
+  rotulo                                         consulta  similaridade  score_rerank                         review_id  nota              categoria status_entrega                                                                                                                                                                                   comentario
+0     E1          o produto atrasou e não chegou no prazo        0.5555        8.2941  48b3ce236ea9d35a4850ea94ca9ca38f     2            eletronicos       atrasado                                                                                                                                                          Atraso. Produto não chegou no prazo
+1     E2          o produto veio com defeito ou estragado        0.6433        5.4058  d03d0d6dd3bfa65212e1f12ae7c0de8e     1             automotivo       no_prazo                                                                                        Produto com defeito. O produto veio com defeito e não foi possível trocar, pois não havia como repor.
+2     E3  recebi o produto errado ou diferente do anúncio        0.5562        6.5663  b4c6af5bce6dc2f4010f934bad9102fd     1               pet_shop       no_prazo                                                                                                 Me enviaram o produto errado.diferente do anuncio.quero a troca do produto.aguardo resposta.
+3     E4          o atendimento não resolveu meu problema        0.5293        5.0201  6dcf665855761aabe8853ff99498a892     1        cama_mesa_banho       no_prazo                                                                                                                       nao recomendo. mau atendimento. ate agora nao resolveram meu problema.
+4     E5          o produto atrasou e não chegou no prazo        0.6503        7.8020  f15fdbd3563d47306d26495ec72b24d1     1  utilidades_domesticas       atrasado                                                                                Produto atrasado. O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso
+5     E6          o produto veio com defeito ou estragado        0.5191        3.8540  2968e46e7843c288808aec153f47c708     2     ferramentas_jardim       no_prazo                                                                                                                                                       O produto veio com defeito . Amassado.
+6     E7  recebi o produto errado ou diferente do anúncio        0.6050        6.0137  82b5138b179fb9617ef2a306c17e2156     1             brinquedos       no_prazo  O produto que recebi é totalmente diferente do que é divulgado nas fotos do anúncio! Produto de qualidade baixa. Dá pra perceber que as etiquetas são diferentes. Estou muito insatisfeito!
+7     E8          o atendimento não resolveu meu problema        0.5054        1.4524  8ef111f19df837b8d691492e9165d1b5     1          não informada   nao_entregue                                                                                                              ainda não recebi , ja fiz varias reclamações e o stark não resolve meu problema
 ```
 
 </details>
@@ -50,40 +50,40 @@ A análise é baseada em uma amostra reduzida de avaliações recuperadas por si
 
 ## O que os clientes relatam sobre problemas relacionados à entrega?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 2975 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 6091 ms`
 
-`consulta_busca: problemas com a entrega e atraso no recebimento`
+`consultas de busca: o produto atrasou e não chegou no prazo | a entrega demorou muito | o pacote veio danificado no transporte | o pedido não foi entregue`
 
 #### Resumo Executivo
-Nas avaliações recuperadas, os clientes relatam recorrentes atrasos na entrega dos produtos, associados tanto a falhas operacionais e paralisações dos Correios quanto à falta de suporte adequado no pós-venda para resolver as ocorrências.
+Nas avaliações recuperadas, os clientes relatam problemas referentes a atrasos consideráveis na entrega, divergências de status onde o pedido consta como entregue mas não foi recebido, pedidos não entregues, além de avarias nos produtos e embalagens abertas durante o transporte.
 
 #### Principais Padrões Identificados
-1. **Atrasos recorrentes na entrega** — Vários relatos apontam que os pedidos não foram entregues no prazo estabelecido, com atrasos variando de dias a semanas, frequentemente atribuídos aos Correios ou a problemas de transporte. [4baf65ba0f4dc753e9cf3d8863433da0 | Nota 2/5] [2acb97b500b95b1205a5e4aea261a172 | Nota 3/5] [d3ee1755937fb40863bc201b15d59870 | Nota 1/5] [2c8911a9be8e483651ad8c1f614c152a | Nota 4/5] [3923898e61a644d70159d72e62735c1e | Nota 3/5] [e210f1810855cde7ca2709915d766d08 | Nota 5/5]
-2. **Falha na comunicação e suporte pós-venda** — Clientes destacam a falta de satisfação, ausência de respostas aos contatos realizados e falta de tratamento adequado para os problemas ocorridos durante o processo de entrega. [4baf65ba0f4dc753e9cf3d8863433da0 | Nota 2/5] [693d2c0172b28a418ccf4d8cd8180a37 | Nota 1/5] [e049b4edc0075c13e699fc64ab220105 | Nota 2/5]
+1. **Atrasos e ausência de entrega** — Vários relatos apontam atrasos de vários dias, falta de justificativa para o atraso e casos em que o pedido sequer foi entregue ou apresenta falha no rastreio. [48b3ce236ea9d35a4850ea94ca9ca38f | Nota 2/5] [3b3281d06d8ec237c3e2b4e7289ca9d2 | Nota 1/5] [3a6a70b49d58c261fa84eac9e197d781 | Nota 1/5] [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] [0995741bb8ec3ea17be2e39d384a3a5b | Nota 2/5] [3cab3303d9c5cca48e3155feff00f5ad | Nota 1/5]
+2. **Produtos danificados e embalagens violadas** — Há registros de mercadorias entregues com avarias físicas, como rachaduras e peças danificadas, além de pacotes abertos. [eff5a437d13dbbd7a93c11cef38aa1c2 | Nota 2/5] [aa06519a57b802f420fd54410ad60613 | Nota 1/5]
 
 #### Evidências de Destaque
-- "não recebi as mercadorias até a presente data nem tão satisfação o porquê" [693d2c0172b28a418ccf4d8cd8180a37 | Nota 1/5] — Evidencia a frustração do cliente com a falta de recebimento e de justificativa da empresa no pós-venda.
-- "já entrei em contato para saber o que houve, se iam devolver o dinheiro ou prorrogar o prazo da entrega e não me deram resposta" [e049b4edc0075c13e699fc64ab220105 | Nota 2/5] — Demonstra a ausência de retorno por parte do atendimento ao cliente após problemas na entrega.
-- "A entrega ia ser rapida, mas parou nos correios da minha regiao, sem previsao de entrega ainda" [3923898e61a644d70159d72e62735c1e | Nota 3/5] — Ilustra o impacto de retenções na rede logística dos Correios na experiência do comprador.
+- "O pedido não foi entregue e consta no site como entregue." [3a6a70b49d58c261fa84eac9e197d781 | Nota 1/5] — Evidencia a divergência crítica entre o status sistêmico e a realidade do cliente.
+- "O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso" [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] — Destaca a falta de comunicação e transparência com o consumidor sobre os prazos.
+- "Entrega Danificada. Produto chegou danificado, com rachadura no corpo da fonte" [aa06519a57b802f420fd54410ad60613 | Nota 1/5] — Mostra falha no cuidado com o envio por parte dos parceiros logísticos ou vendedores.
 
 #### Recomendação Prática
-Aprimorar os canais de atendimento e o fluxo de pós-venda para fornecer suporte ágil e proativo aos clientes cujos pedidos sofreram atrasos logísticos.
+Inteligência de frete e parceiros logísticos: revisar os prazos informados e o alinhamento com transportadoras para mitigar atrasos sem justificativa, além de exigir melhor proteção e embalagem dos produtos por parte dos vendedores.
 
 #### Limitações
-A análise baseia-se exclusivamente em uma amostra de avaliações recuperadas por similaridade, não representando a totalidade da base de dados da empresa.
+A amostra é composta por apenas 8 avaliações de notas baixas (1 e 2), portanto os achados não devem ser generalizados para o volume total de pedidos da operação.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota           categoria status_entrega                                                                                                                                                                                                comentario
-0     E1        0.7743  4baf65ba0f4dc753e9cf3d8863433da0     2           papelaria       atrasado  Falta de consideração com o cliente, pois ocorreu problema na entrega é em momento nenhum o problema foi tratado.duas compras, uma com prazo de entrega 15 e 21/02, as 2 atrasou, liguei dia 23 reclaman
-1     E2        0.7652  693d2c0172b28a418ccf4d8cd8180a37     1           papelaria       atrasado                                                                                     não recebi as mercadorias até a presente data nem tão satisfação o porquê da demora da entrega no processo pós-venda.
-2     E3        0.7498  e049b4edc0075c13e699fc64ab220105     2       não informada       atrasado   me encaminharam um email informando que houve 'problema' com a entrega, já entrei em contato para saber o que houve, se iam devolver o dinheiro ou prorrogar o prazo da entrega e não me deram resposta
-3     E4        0.7321  2acb97b500b95b1205a5e4aea261a172     3           telefonia       atrasado                                                                                                                                   Produto recebido é o correto, mas teve significativo atraso na entrega.
-4     E5        0.7296  d3ee1755937fb40863bc201b15d59870     1           papelaria       atrasado                                                                                                                    Os correios atrasaram a entrega e a encomenda esta parada la no centro de distribuicao
-5     E6        0.7227  2c8911a9be8e483651ad8c1f614c152a     4     eletroportateis       no_prazo                                                                                                                              Houve atraso na entrega do produto, porém os correios estavam com problemas.
-6     E7        0.7163  3923898e61a644d70159d72e62735c1e     3  relogios_presentes       atrasado                                                                                                            A entrega ia ser rapida, mas parou nos correios da minha regiao, sem previsao de entrega ainda
-7     E8        0.7159  e210f1810855cde7ca2709915d766d08     5     cama_mesa_banho       atrasado                                                                                                                    Produto não foi entregue no prazo, mas isso aconteceu por causa do atraso do correios.
+  rotulo                                 consulta  similaridade  score_rerank                         review_id  nota              categoria status_entrega                                                                                                                                                                                                        comentario
+0     E1  o produto atrasou e não chegou no prazo        0.5555        8.2941  48b3ce236ea9d35a4850ea94ca9ca38f     2            eletronicos       atrasado                                                                                                                                                                               Atraso. Produto não chegou no prazo
+1     E2                  a entrega demorou muito        0.4715        7.4602  3b3281d06d8ec237c3e2b4e7289ca9d2     1        cama_mesa_banho       no_prazo                                                                                                                                                                                       Demorou muito pra entregar.
+2     E3   o pacote veio danificado no transporte        0.4211        2.4388  eff5a437d13dbbd7a93c11cef38aa1c2     2     ferramentas_jardim       no_prazo                                                                                                                         O pacote estava aberto e o regador da mangueira danificado com a alavanca saindo do lugar
+3     E4                o pedido não foi entregue        0.5296        9.5464  3a6a70b49d58c261fa84eac9e197d781     1                  bebes       atrasado                                                                                                                                                         O pedido não foi entregue e consta no site como entregue.
+4     E5  o produto atrasou e não chegou no prazo        0.6503        7.8020  f15fdbd3563d47306d26495ec72b24d1     1  utilidades_domesticas       atrasado                                                                                                     Produto atrasado. O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso
+5     E6                  a entrega demorou muito        0.5187        7.3870  0995741bb8ec3ea17be2e39d384a3a5b     2        cama_mesa_banho       no_prazo                                                                                                                                                                                           Demorou muito a entrega
+6     E7   o pacote veio danificado no transporte        0.5093        0.0676  aa06519a57b802f420fd54410ad60613     1         consoles_games       no_prazo  Entrega Danificada. Produto chegou danificado, com rachadura no corpo da fonte, entretanto funcional. Mas o fato do produto chegar dessa forma, demonstra que o vendedor nao tomou os devidos cuidados no envio.
+7     E8                o pedido não foi entregue        0.4718        9.1018  3cab3303d9c5cca48e3155feff00f5ad     1                bebidas       atrasado                                                                                                                                                                  Produto não entregue. O pedido não foi entregue.
 ```
 
 </details>
@@ -92,40 +92,42 @@ A análise baseia-se exclusivamente em uma amostra de avaliações recuperadas p
 
 ## Quais aspectos da experiência de compra são mais elogiados pelos clientes?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 4, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 2881 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 4, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 7767 ms`
 
-`consulta_busca: fui muito bem atendido e o produto chegou antes do prazo e perfeito`
+`consultas de busca: entrega rápida e dentro do prazo | qualidade do produto excelente | produto conforme o anúncio | bom atendimento da loja`
 
 #### Resumo Executivo
-Nas avaliações recuperadas com notas altas (4 e 5), os principais elogios dos clientes concentram-se na agilidade da entrega, que frequentemente ocorre antes do prazo estimado, e na qualidade e integridade dos produtos recebidos em perfeitas condições.
+Nas avaliações recuperadas com notas 4 e 5, os clientes destacam principalmente a agilidade na entrega, a qualidade superior dos produtos recebidos e a fidelidade dos itens em relação aos anúncios.
 
 #### Principais Padrões Identificados
-1. **Entrega antecipada e pontualidade** — Vários relatos destacam a satisfação com a logística, mencionando que os produtos chegaram antes da data prevista ou dentro do prazo estabelecido. [5a6205afbaee98a98d04d432b2fcadfa | Nota 5/5] [57cef98ab665803d91c1cfd9ef4d7a89 | Nota 5/5] [e77a17ca0a7eca0962ff8dd8b80d3472 | Nota 5/5] [a1f69eb81ba899b75caf1b8984486c3f | Nota 5/5] [722f49f4b5676b0682b501c490bf43bc | Nota 5/5] [d2c60a05314117f2b13fce4cfc40b448 | Nota 5/5] [3a1e0835d23872917c1e8d6bb041dfbb | Nota 5/5] [5ecebbb708319b190dcae0caebea81c7 | Nota 5/5]
-2. **Qualidade do produto e conformidade com o anúncio** — Os clientes elogiam o fato de os itens chegarem em perfeitas condições, sem defeitos e totalmente alinhados com a descrição exibida no site. [57cef98ab665803d91c1cfd9ef4d7a89 | Nota 5/5] [a1f69eb81ba899b75caf1b8984486c3f | Nota 5/5] [722f49f4b5676b0682b501c490bf43bc | Nota 5/5] [d2c60a05314117f2b13fce4cfc40b448 | Nota 5/5] [5ecebbb708319b190dcae0caebea81c7 | Nota 5/5]
-3. **Facilidade de pagamento e atendimento** — Aspectos como o atendimento prestativo e a facilidade no processo de pagamento também foram pontuados positivamente nas avaliações. [5a6205afbaee98a98d04d432b2fcadfa | Nota 5/5] [3a1e0835d23872917c1e8d6bb041dfbb | Nota 5/5]
+1. **Agilidade e cumprimento de prazos na entrega** — Vários relatos elogiam a rapidez no envio e o recebimento dentro ou até antes do prazo estipulado. [caa6ec867bf56d5879cfa3085ca613f3 | Nota 5/5] [56c76fbb4d3d398ef2cac256ef049ee8 | Nota 5/5] [af9e4ef240e152378b2aaac76a63eff1 | Nota 5/5]
+2. **Qualidade dos produtos e conformidade com o anúncio** — Os clientes mencionam com frequência que os itens recebidos possuem excelente qualidade e correspondem exatamente ao que foi anunciado. [94c00774c30d75b71bf276ce752c855e | Nota 5/5] [226198d556811f07a1375aea994dba91 | Nota 5/5] [1d6db249c1ca6c5e8ad48d06aedef3ee | Nota 5/5] [44644f6839af881173bf7d11675ebf12 | Nota 4/5]
+3. **Boa experiência com o atendimento da loja** — Clientes destacam a satisfação com o atendimento prestado pelas lojas parceiras durante a compra. [a4b25b318d5119f25ac0cf5d6c829fd6 | Nota 4/5] [af9e4ef240e152378b2aaac76a63eff1 | Nota 5/5]
 
 #### Evidências de Destaque
-- "O produto chegou antes do prazo, em perfeitas condições e totalmente de acordo com a descrição no site." [57cef98ab665803d91c1cfd9ef4d7a89 | Nota 5/5] — Resume os principais pilares de satisfação: entrega antecipada, integridade do item e fidelidade ao anúncio.
-- "A forma de pagamento super fácil, e o produto chegou bem antes da data prevista." [3a1e0835d23872917c1e8d6bb041dfbb | Nota 5/5] — Destaca a experiência positiva com o processo de checkout e a agilidade logística.
+- "entrega rapido e dentro do prazo." [caa6ec867bf56d5879cfa3085ca613f3 | Nota 5/5] — Demonstra o contentamento do cliente com a velocidade da entrega.
+- "Produto de excelente qualidade, original" [94c00774c30d75b71bf276ce752c855e | Nota 5/5] — Evidencia a satisfação com a autenticidade e o padrão do produto.
+- "Produto conforme o anúncio ótima qualidade" [226198d556811f07a1375aea994dba91 | Nota 5/5] — Confirma que o produto entregue atendeu às expectativas geradas pelo anúncio.
+- "Recebi o produto antes do prazo." [af9e4ef240e152378b2aaac76a63eff1 | Nota 5/5] — Ilustra uma entrega além da expectativa de prazo.
 
 #### Recomendação Prática
-Manter o alinhamento com os parceiros logísticos para garantir que as entregas continuem ocorrendo antes do prazo, preservando a integridade dos produtos.
+Manter o monitoramento rigoroso dos parceiros logísticos para garantir que a entrega continue rápida e dentro dos prazos, além de assegurar que as descrições dos anúncios permaneçam precisas em relação aos itens comercializados.
 
 #### Limitações
-A análise baseia-se em uma amostra recuperada de 8 avaliações de notas 4 e 5, não representando a totalidade da base de clientes do e-commerce.
+A análise baseia-se em uma amostra reduzida de 8 avaliações recuperadas por similaridade, portanto não representa a totalidade da base de dados do e-commerce.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota           categoria status_entrega                                                                                                                                                        comentario
-0     E1        0.6733  5a6205afbaee98a98d04d432b2fcadfa     5           alimentos       no_prazo              Fui prontamente atendida e o produto chegou dentro do prazo previsto, logo nos primeiros dias após a compra. Fiquei muito satisfeita com o vendedor.
-1     E2        0.6387  57cef98ab665803d91c1cfd9ef4d7a89     5               bebes       no_prazo  Ótima compra. O produto chegou antes do prazo, em perfeitas condições e totalmente de acordo com a descrição no site. Excelente compra. Fiquei muito satisfeita.
-2     E3        0.6381  e77a17ca0a7eca0962ff8dd8b80d3472     5    eletrodomesticos       no_prazo                                                           Recomendo. Muito satisfeita, produto chegou antes do prazo e atendeu perfeitamente minhas expectativas.
-3     E4        0.6368  a1f69eb81ba899b75caf1b8984486c3f     5  relogios_presentes       no_prazo                                                               O produto me foi entregue antes do prazo previsto e em perfeitas condições. Estou muito satisfeito.
-4     E5        0.6331  722f49f4b5676b0682b501c490bf43bc     5           telefonia       no_prazo                                                                 O produto chegou bem antes do previsto e em perfeitas condições. Minha namorada adorou. Recomendo
-5     E6        0.6306  d2c60a05314117f2b13fce4cfc40b448     5          cool_stuff       no_prazo                                                                                   O produto é do jeito que eu esperava, veio perfeito e antes da data de entrega.
-6     E7        0.6284  3a1e0835d23872917c1e8d6bb041dfbb     5          brinquedos       no_prazo           Recomendo com certeza. A forma de pagamento super fácil, e o produto chegou bem antes da data prevista. Fiquei muito satisfeita com o serviço prestado.
-7     E8        0.6221  5ecebbb708319b190dcae0caebea81c7     5       casa_conforto       no_prazo                                                                  Fiz uma excelente compra, o produto chegou antes do esperado e estava em perfeito estado. Obgda.
+  rotulo                          consulta  similaridade  score_rerank                         review_id  nota                       categoria status_entrega                                                                   comentario
+0     E1  entrega rápida e dentro do prazo        0.4375        8.5667  caa6ec867bf56d5879cfa3085ca613f3     5              ferramentas_jardim       no_prazo  Muito bom , entrega rapido e dentro do prazo. Recomendo!! Muito satisfeita.
+1     E2    qualidade do produto excelente        0.5775        5.6802  94c00774c30d75b71bf276ce752c855e     5           utilidades_domesticas       no_prazo               Excelente. Produto de excelente qualidade, original..RECOMENDO
+2     E3        produto conforme o anúncio        0.6242        6.8808  226198d556811f07a1375aea994dba91     5                       telefonia       no_prazo                                   Produto conforme o anúncio ótima qualidade
+3     E4           bom atendimento da loja        0.6710        6.1845  a4b25b318d5119f25ac0cf5d6c829fd6     4                      brinquedos       no_prazo                              loja muito boa. Gostei da loja e do atendimento
+4     E5  entrega rápida e dentro do prazo        0.6419        7.5420  56c76fbb4d3d398ef2cac256ef049ee8     5                moveis_decoracao       no_prazo                   muito boa. a entrega foi rapida dentro do prazo estipulado
+5     E6    qualidade do produto excelente        0.4541        5.4717  1d6db249c1ca6c5e8ad48d06aedef3ee     5  fashion_underwear_e_moda_praia       no_prazo                           Excelente produto, de excelente qualidade. Nota 10
+6     E7        produto conforme o anúncio        0.6246        6.3618  44644f6839af881173bf7d11675ebf12     4                 cama_mesa_banho       no_prazo                                           Ótimo produto, conforme o anúncio.
+7     E8           bom atendimento da loja        0.6205        4.9228  af9e4ef240e152378b2aaac76a63eff1     5                malas_acessorios       no_prazo            Muito bom o atendimento da loja. Recebi o produto antes do prazo.
 ```
 
 </details>
@@ -134,41 +136,43 @@ A análise baseia-se em uma amostra recuperada de 8 avaliações de notas 4 e 5,
 
 ## Quais padrões podem ser identificados nas avaliações de clientes insatisfeitos?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 2922 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 7909 ms`
 
-`consulta_busca: produto com defeito e atendimento ruim`
+`consultas de busca: o produto atrasou e não chegou no prazo | produto veio com defeito ou quebrado | produto diferente do anúncio | atendimento não resolveu meu problema`
 
 #### Resumo Executivo
-Nas avaliações recuperadas de clientes insatisfeitos, os principais padrões apontam para falhas graves de qualidade do produto, problemas com itens que chegam danificados devido a embalagens inadequadas, envio de itens incorretos e dificuldades no suporte e pós-venda.
+Nas avaliações recuperadas de clientes insatisfeitos (notas 1 e 2), os principais problemas identificados referem-se a atrasos na entrega, falhas de qualidade com produtos defeituosos, divergências entre o item anunciado e o recebido, além de dificuldades no pós-venda e atendimento.
 
 #### Principais Padrões Identificados
-1. **Baixa qualidade e mau funcionamento** — Vários relatos apontam que os produtos possuem péssima qualidade, peças frágeis, ausência de componentes ou simplesmente não funcionam. [a84693b92ff540def3591f682d7b1da3 | Nota 1/5] [b743c304432494c0599e5992c6c70a73 | Nota 1/5] [bfa1b2d401106cff2962545c73d0c0fd | Nota 1/5] [ff1cb141972941ff2dcd149d9c2b45c2 | Nota 1/5]
-2. **Problemas de integridade por embalagem inadequada** — Clientes relatam recebimento de itens quebrados, tortos ou com avarias na pintura decorrentes de embalagens que não garantem a proteção adequada. [714b8f899b9e039e4fb59ff083935f67 | Nota 1/5] [76ca059c93cf817220529ead9d9a2064 | Nota 1/5]
-3. **Erro no envio e falhas no pós-venda** — Há registros de recebimento de produtos incorretos acompanhados de dificuldades para realizar trocas, cancelamentos ou obter suporte do marketplace. [e9582fbb8e37ed54b5e546bc797629fc | Nota 1/5] [5042844715eb6e208014991ab74ac8c5 | Nota 1/5]
+1. **Atrasos na entrega** — Clientes relatam que os produtos não chegam no prazo estipulado e que faltam justificativas para a demora. [48b3ce236ea9d35a4850ea94ca9ca38f | Nota 2/5] [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5]
+2. **Produtos com defeito** — Relatos de recebimento de mercadorias danificadas ou quebradas, com impossibilidade de reposição em alguns casos. [8714a2f08e843e95c470018f61e48a49 | Nota 2/5] [d03d0d6dd3bfa65212e1f12ae7c0de8e | Nota 1/5]
+3. **Divergência de produto** — Insatisfação decorrente de itens entregues com cores diferentes ou características distintas do que foi anunciado. [a86084f9001e3ce4120bf52e6fc44d6f | Nota 2/5] [4e7db7d9bdafdd99952285cc366d108a | Nota 1/5]
+4. **Falha no atendimento e resolução de problemas** — Clientes apontam mau atendimento e demora ou ausência de solução para os problemas reportados. [6dcf665855761aabe8853ff99498a892 | Nota 1/5] [8ef111f19df837b8d691492e9165d1b5 | Nota 1/5]
 
 #### Evidências de Destaque
-- "O produto é de péssima qualidade veio faltando parafuso" [a84693b92ff540def3591f682d7b1da3 | Nota 1/5] — Demonstra falta de controle de qualidade e itens incompletos na entrega.
-- "Produto chegou quebrado" [714b8f899b9e039e4fb59ff083935f67 | Nota 1/5] — Evidencia o impacto direto de embalagens inadequadas na integridade do item.
-- "recebi produto errado (cor diferente), com marcas de manuseio" [e9582fbb8e37ed54b5e546bc797629fc | Nota 1/5] — Aponta falha operacional no envio e indícios de produto usado.
+- "Produto não chegou no prazo" [48b3ce236ea9d35a4850ea94ca9ca38f | Nota 2/5] — Evidencia diretamente o problema de atraso logístico.
+- "um lado da tampa veio quebrada." [8714a2f08e843e95c470018f61e48a49 | Nota 2/5] — Demonstra problema de avaria ou defeito físico no produto recebido.
+- "Cor do produto no anúncio é completamente diferente da cor do produto que recebi." [a86084f9001e3ce4120bf52e6fc44d6f | Nota 2/5] — Ilustra claramente a divergência entre o anúncio e o item entregue.
+- "ja fiz varias reclamações e o stark não resolve meu problema" [8ef111f19df837b8d691492e9165d1b5 | Nota 1/5] — Aponta falha no suporte e na resolução de problemas do lojista.
 
 #### Recomendação Prática
-Revisar os processos de controle de qualidade dos fornecedores, aprimorar os materiais de embalagem para itens frágeis e otimizar o sistema de atendimento e trocas para reduzir o atrito no pós-venda.
+Intensificar o controle de qualidade dos itens antes do envio para evitar defeitos e divergências de anúncio, além de auditar os prazos logísticos e a eficácia do suporte pós-venda dos lojistas.
 
 #### Limitações
-A análise é baseada em uma amostra reduzida de avaliações recuperadas por similaridade e não representa a totalidade da base de clientes.
+A análise baseia-se em uma amostra reduzida de 8 avaliações recuperadas por similaridade, não representando a totalidade da base de dados do e-commerce.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota                          categoria status_entrega                                                                                                                                                                                                                  comentario
-0     E1        0.6789  a84693b92ff540def3591f682d7b1da3     1  construcao_ferramentas_construcao       no_prazo                                                                                     Muito ruim. O produto é de péssima qualidade veio faltando parafuso e ainda não encaixa no vaso,Não recomendo, vai jogar dinheiro fora.
-1     E2        0.6786  b743c304432494c0599e5992c6c70a73     1              utilidades_domesticas       no_prazo                    Produto de extrema má qualidade para o preço, totalmente bambo e com peças extremamente frágeis e de má qualidade. totalmente insatisfeito com o produto, solicitei o pedido de cancelamento e devolução
-2     E3        0.6742  bfa1b2d401106cff2962545c73d0c0fd     1             informatica_acessorios       no_prazo                 Não posso dar uma opinião porque o produto que recebi nem mesmo funciona, mas não seja por isso a culpa da targaryen , mas sim, culpa do fabricante do produto, por que vê-se claramente péssima qualidade.
-3     E4        0.6604  ff1cb141972941ff2dcd149d9c2b45c2     1   construcao_ferramentas_seguranca       no_prazo                                                                                                                                                             pessimo. péssimo produto, não funciona, não tem manual legível.
-4     E5        0.6597  e9582fbb8e37ed54b5e546bc797629fc     1                      não informada      cancelado  Pior experiência. Evite!. Após longa espera, recebi produto errado (cor diferente), com marcas de manuseio (parecendo produto usado), embalagem sem lacre e amassada. Marketplace = juntos na venda, ausentes no problema.
-5     E6        0.6541  714b8f899b9e039e4fb59ff083935f67     1                   moveis_decoracao       no_prazo                                                                                 Produto chegou quebrado, em uma avaliação inicial nos pareceu ser uma embalagem que não garante a integridade de um produto feito em vidro.
-6     E7        0.6537  76ca059c93cf817220529ead9d9a2064     1      industria_comercio_e_negocios       no_prazo                                         O produto veio em duas oportunidades, mal embalado, com diversas avarias na pintura, algumas peças tortas. Precisam melhorar a embalagem e colocar avisos de "Frágil" ou não pisar.
-7     E8        0.6454  5042844715eb6e208014991ab74ac8c5     1                          telefonia       no_prazo                                                                         Produto errado. Além de receber o produto errado, não consegui efetuar a troca, devido a ineficiência do sistema, que não oferece ajuda suficiente.
+  rotulo                                 consulta  similaridade  score_rerank                         review_id  nota              categoria status_entrega                                                                                                                                                                  comentario
+0     E1  o produto atrasou e não chegou no prazo        0.5555        8.2941  48b3ce236ea9d35a4850ea94ca9ca38f     2            eletronicos       atrasado                                                                                                                                         Atraso. Produto não chegou no prazo
+1     E2     produto veio com defeito ou quebrado        0.5704        6.2765  8714a2f08e843e95c470018f61e48a49     2     eletrodomesticos_2       no_prazo                                                                               Meu produto veio com uma parte com defeito. Se trata de MDF e um lado da tampa veio quebrada.
+2     E3             produto diferente do anúncio        0.5997        7.8550  a86084f9001e3ce4120bf52e6fc44d6f     2        cama_mesa_banho       no_prazo  Cor do produto no anúncio é completamente diferente da cor do produto que recebi. No anúncio é um marrom "forte" e o produto que recebi um marrom "fraco" muito diferente.
+3     E4    atendimento não resolveu meu problema        0.5444        5.7187  6dcf665855761aabe8853ff99498a892     1        cama_mesa_banho       no_prazo                                                                                                      nao recomendo. mau atendimento. ate agora nao resolveram meu problema.
+4     E5  o produto atrasou e não chegou no prazo        0.6503        7.8020  f15fdbd3563d47306d26495ec72b24d1     1  utilidades_domesticas       atrasado                                                               Produto atrasado. O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso
+5     E6     produto veio com defeito ou quebrado        0.6320        5.6579  d03d0d6dd3bfa65212e1f12ae7c0de8e     1             automotivo       no_prazo                                                                       Produto com defeito. O produto veio com defeito e não foi possível trocar, pois não havia como repor.
+6     E7             produto diferente do anúncio        0.5470        7.6614  4e7db7d9bdafdd99952285cc366d108a     1              telefonia       no_prazo                                                                                                   Produto Diferente. O produto que recebi é diferente do produto anunciado.
+7     E8    atendimento não resolveu meu problema        0.5156        0.7101  8ef111f19df837b8d691492e9165d1b5     1          não informada   nao_entregue                                                                                             ainda não recebi , ja fiz varias reclamações e o stark não resolve meu problema
 ```
 
 </details>
@@ -177,38 +181,40 @@ A análise é baseada em uma amostra reduzida de avaliações recuperadas por si
 
 ## Quais avaliações sustentam a conclusão de que existem problemas recorrentes relacionados ao prazo de entrega?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "atrasado", "ano_compra": 0} | evidências=8 | grounding=1.0 | 4408 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "atrasado", "ano_compra": 0} | evidências=8 | grounding=1.0 | 7583 ms`
 
-`consulta_busca: o produto atrasou muito e não chegou no prazo combinado`
+`consultas de busca: o produto atrasou e não chegou no prazo | demorou muito para entregar`
 
 #### Resumo Executivo
-Nas avaliações recuperadas, vários relatos apontam problemas recorrentes relacionados ao descumprimento do prazo de entrega e à ausência de comunicação por parte da empresa para justificar os atrasos.
+Nas avaliações recuperadas com status de entrega atrasada, os clientes relatam recorrentemente problemas com prazos estendidos, demora na separação dos itens e falta de justificativas ou satisfação por parte da empresa.
 
 #### Principais Padrões Identificados
-1. **Descumprimento de prazos e falta de justificativa** — Vários clientes relatam que os produtos não foram entregues no prazo combinado e que a empresa não prestou nenhuma satisfação ou justificativa sobre a demora. [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] [6285fe9d1457d9d4b0694f04f46f9699 | Nota 1/5] [269a272c8a08415222b8404c2113227f | Nota 1/5] [43da079520d5960b81a18388f997442f | Nota 1/5] [bccfe9822ce399b45172ffb05a993dae | Nota 1/5]
-2. **Atrasos prolongados e ausência de recebimento** — Clientes destacam atrasos expressivos na entrega, chegando a dezenas de dias após o prazo limite, sem que o item tenha sido recebido. [a1e4004d097905bdb27eea709bb1fb26 | Nota 1/5] [3d8b062dd5ad5ce60b7b6716390f5494 | Nota 1/5] [693d2c0172b28a418ccf4d8cd8180a37 | Nota 1/5]
+1. **Atraso e falta de cumprimento de prazo** — Vários relatos indicam que os produtos não chegam no prazo estipulado, ocorrendo atrasos variados sem justificativas prévias. [48b3ce236ea9d35a4850ea94ca9ca38f | Nota 2/5] [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] [170b122d01f94b40e901a7a1d22cf67a | Nota 1/5] [05563559d01211cc39a8778acfdd836e | Nota 2/5]
+2. **Demora na operação e falta de comunicação** — Os clientes apontam grande demora na entrega em geral, lentidão na etapa de separação dos produtos e ausência de satisfação ou atualizações de status. [d769d6d2f03d36b3a7598cd23cf57ef8 | Nota 2/5] [91c3523eb116609c5e674ea0fca34bf4 | Nota 1/5] [cbc01bfbae1deb90673757d69dc3b593 | Nota 2/5] [310daa68dce1527eed3b8ca0f88cdd81 | Nota 2/5]
 
 #### Evidências de Destaque
-- "O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso" [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] — Demonstra o descumprimento do prazo combinado acompanhado da falta de justificativa.
-- "Esgotado o prazo e ainda não recebi o produto, nem sequer uma satisfação." [269a272c8a08415222b8404c2113227f | Nota 1/5] — Evidencia a insatisfação com o vencimento do prazo sem nenhum tipo de comunicação.
-- "Até o momento o produto não chegou. Está fora do prazo de entrega." [a1e4004d097905bdb27eea709bb1fb26 | Nota 1/5] — Confirma que o pedido permanece em atraso e não foi entregue.
-- "O prazo final para a entrega seria no dia 23/03 e o prazo não foi cumprido." [3d8b062dd5ad5ce60b7b6716390f5494 | Nota 1/5] — Cita de forma direta a quebra do compromisso de data estabelecido.
+- "O produto não foi recebido no prazo sem nenhuma justificativa" [f15fdbd3563d47306d26495ec72b24d1 | Nota 1/5] — Demonstra o descumprimento do prazo aliado à ausência de justificativa para o cliente.
+- "muita demora na entrega, não dão satisfação" [91c3523eb116609c5e674ea0fca34bf4 | Nota 1/5] — Evidencia o duplo problema de lentidão no transporte e falha na comunicação.
+- "Uma eternidade apenas para separar o produto para a entrega" [310daa68dce1527eed3b8ca0f88cdd81 | Nota 2/5] — Aponta que a lentidão ocorre desde as etapas iniciais de preparação interna do pedido.
 
 #### Recomendação Prática
-Revisar os processos logísticos e operacionais com os parceiros de entrega para mitigar atrasos e implementar um canal de comunicação pró-ativa para informar os clientes sobre eventuais falhas nos prazos antes que eles precisem reclamar.
+Revisar os processos de separação interna dos pedidos e o desempenho das transportadoras para mitigar os atrasos e aprimorar a comunicação de status com o cliente.
+
+#### Limitações
+As evidências representam uma amostra recuperada por similaridade e refletem apenas as opiniões expressas nos relatos analisados.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota               categoria status_entrega                                                                                                                                                                          comentario
-0     E1        0.6261  f15fdbd3563d47306d26495ec72b24d1     1   utilidades_domesticas       atrasado                                                                       Produto atrasado. O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso
-1     E2        0.6232  6285fe9d1457d9d4b0694f04f46f9699     1        eletrodomesticos       atrasado  faltou compromisso , faltou responsabilidade , não pude usar a mercadoria conforme previsto , nem mesmo uma ligação para esclarecer o motivo do atraso, estou esperando até agora.
-2     E3        0.6197  269a272c8a08415222b8404c2113227f     1             eletronicos       atrasado                                                                                      Não cumpriu o prazo. Esgotado o prazo e ainda não recebi o produto, nem sequer uma satisfação.
-3     E4        0.6104  a1e4004d097905bdb27eea709bb1fb26     1  informatica_acessorios       atrasado                                                                                                                  Até o momento o produto não chegou. Está fora do prazo de entrega.
-4     E5        0.6060  43da079520d5960b81a18388f997442f     1         cama_mesa_banho       atrasado                                                                                                            Até o momento não recebi o produto nem nada que justificasse tal atraso.
-5     E6        0.6044  3d8b062dd5ad5ce60b7b6716390f5494     1           não informada       atrasado                                              Até o momento NÃO recebi o produto..., conforme combinado. O prazo final para a entrega seria no dia 23/03 e o prazo não foi cumprido.
-6     E7        0.6042  693d2c0172b28a418ccf4d8cd8180a37     1               papelaria       atrasado                                                               não recebi as mercadorias até a presente data nem tão satisfação o porquê da demora da entrega no processo pós-venda.
-7     E8        0.6009  bccfe9822ce399b45172ffb05a993dae     1         eletroportateis       atrasado                                                                                                   Produto não foi entreguem está em atraso e nenhuma satisfação quanto ao ocorrido.
+  rotulo                                 consulta  similaridade  score_rerank                         review_id  nota              categoria status_entrega                                                                                                                                                          comentario
+0     E1  o produto atrasou e não chegou no prazo        0.5555        8.2941  48b3ce236ea9d35a4850ea94ca9ca38f     2            eletronicos       atrasado                                                                                                                                 Atraso. Produto não chegou no prazo
+1     E2              demorou muito para entregar        0.4632        1.4962  d769d6d2f03d36b3a7598cd23cf57ef8     2           beleza_saude       atrasado                                                   muita demora na entrega, levou mais de 15 dias pra entregar e mesmo assim so entregou um dos produtos que eu fiz.
+2     E3  o produto atrasou e não chegou no prazo        0.6503        7.8020  f15fdbd3563d47306d26495ec72b24d1     1  utilidades_domesticas       atrasado                                                       Produto atrasado. O produto não foi recebido no prazo sem nenhuma justificativa explicando o motivo do atraso
+3     E4              demorou muito para entregar        0.4102        1.3185  91c3523eb116609c5e674ea0fca34bf4     1              telefonia       atrasado                                                                                                                         muita demora na entrega, não dão satisfação
+4     E5  o produto atrasou e não chegou no prazo        0.5523        5.7135  170b122d01f94b40e901a7a1d22cf67a     1             cool_stuff       atrasado                                                                                                             Não recebi. O produto não chegou ainda, está em atraso.
+5     E6              demorou muito para entregar        0.4768        1.2174  cbc01bfbae1deb90673757d69dc3b593     2     relogios_presentes       atrasado                                                                                                      muito demorada a entrega. Muito demorada a entrega do produto.
+6     E7  o produto atrasou e não chegou no prazo        0.6229        5.2172  05563559d01211cc39a8778acfdd836e     2             automotivo       atrasado  O produto esta em atraso, não muda o status desde o dia 18/03, e era para ter chegado no dia 26/03 hoje já é dia 30/03 e ainda não chegou,gostaria de uma posição.
+7     E8              demorou muito para entregar        0.4523        0.3218  310daa68dce1527eed3b8ca0f88cdd81     2             perfumaria       atrasado                                               Demora. Uma eternidade apenas para separar o produto para a entrega , aí o prazo estimado de entrega se foi faz dias.
 ```
 
 </details>
@@ -217,36 +223,40 @@ Revisar os processos logísticos e operacionais com os parceiros de entrega para
 
 ## O que os clientes mais elogiam nos produtos de cama, mesa e banho?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 4, "nota_max": 5, "categoria": "cama_mesa_banho", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=0.75 | 2399 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 4, "nota_max": 5, "categoria": "cama_mesa_banho", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=1.0 | 7650 ms`
 
-`consulta_busca: excelente qualidade, adorei o produto, muito macio e bonito`
+`consultas de busca: produto de ótima qualidade | entrega rápida e produto conforme o anúncio | lindo e tecido muito bom`
 
 #### Resumo Executivo
-Nas avaliações recuperadas da categoria cama, mesa e banho, os clientes destacam fortemente a alta qualidade dos produtos, o acabamento bem feito e a fidelidade em relação às imagens divulgadas na internet.
+Nas avaliações recuperadas da categoria cama, mesa e banho, os clientes demonstram alta satisfação, destacando principalmente a qualidade do material, o acabamento e a fidelidade dos produtos em relação aos anúncios.
 
 #### Principais Padrões Identificados
-1. **Alta qualidade e durabilidade** — Vários relatos mencionam que os produtos são de excelente qualidade, grossos e bem feitos. [3de641269ae1417d4d654c53d2f02889 | Nota 5/5] [65dfd0fa85476bba664ce90b604c7de6 | Nota 5/5] [7d3de1a125e1a0e46f1f28102bbfc7f9 | Nota 5/5]
-2. **Fidelidade visual e beleza** — Os consumidores elogiam a beleza dos itens, afirmando que são ainda mais bonitos e correspondem exatamente ao que foi visualizado na internet. [738459beb9b08db59999c69c643a6282 | Nota 5/5] [ae295962d85fa5ac42828856e8a1a378 | Nota 5/5] [1991c75dd8acba50a854d1a24a876827 | Nota 5/5]
+1. **Qualidade do material e acabamento** — Vários relatos nas avaliações recuperadas elogiam a boa qualidade dos tecidos, o acabamento bem feito e a beleza estética dos itens. [f559465cc5ef632af3bfc8ef12501b9d | Nota 4/5] [8773026c02670abe202c4e7fb095280e | Nota 5/5] [cf007e6d8f2179ea8d8c5a065bc62c4b | Nota 5/5] [2c9e8b76b29a327017a7d060a2324af3 | Nota 5/5] [c2d87e14a53cf92acaa89362aa2b8f17 | Nota 5/5] [6762ff902922adab5b71e086a20c3ba5 | Nota 5/5]
+2. **Fidelidade ao anúncio e rapidez na entrega** — Clientes apontam que os produtos correspondem ao que foi anunciado e elogiam a agilidade na entrega. [33abd3b3c55b239fc2ddd1ddf7b30222 | Nota 4/5] [8d1d25538cbceed8fa1039fa16ec7601 | Nota 5/5] [6762ff902922adab5b71e086a20c3ba5 | Nota 5/5]
 
 #### Evidências de Destaque
-- "Produto original, de excelente qualidade. Uma cor bonita bem viva e bem grosso." [3de641269ae1417d4d654c53d2f02889 | Nota 5/5] — Evidencia a satisfação com a espessura, vivacidade da cor e qualidade geral do produto.
-- "igual a o que visualizei na internet, amei, recomendo, e a propaganda e verdadeira" [ae295962d85fa5ac42828856e8a1a378 | Nota 5/5] — Demonstra que a expectativa gerada pelas fotos de divulgação foi totalmente atendida.
+- "tecido e costura muito bem feita" [f559465cc5ef632af3bfc8ef12501b9d | Nota 4/5] — Demonstra o apreço pelo acabamento e confecção do produto.
+- "Mais bonita do que eu esperava. O tecido é lindo" [c2d87e14a53cf92acaa89362aa2b8f17 | Nota 5/5] — Evidencia que o produto superou as expectativas estéticas do cliente.
+- "Produto conforme o anunciado e entregue muito rápido" [33abd3b3c55b239fc2ddd1ddf7b30222 | Nota 4/5] — Destaca a precisão da descrição do produto e a eficiência da entrega.
 
 #### Recomendação Prática
-Manter o rigor no controle de qualidade e garantir que as fotos dos produtos na plataforma continuem refletindo fielmente a realidade para preservar a satisfação dos clientes.
+Manter o rigor no controle de qualidade dos fornecedores de tecidos e acabamentos para preservar a alta satisfação com os produtos da categoria.
+
+#### Limitações
+A análise baseia-se em uma amostra recuperada de 8 avaliações da categoria cama, mesa e banho, não representando a totalidade da base histórica do e-commerce.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota        categoria status_entrega                                                                                                                                                                        comentario
-0     E1        0.7073  3de641269ae1417d4d654c53d2f02889     5  cama_mesa_banho       no_prazo                                                                     Amei o produto. Produto original, de excelente qualidade. Uma cor bonita bem viva e bem grosso. Eu recomendo.
-1     E2        0.6809  738459beb9b08db59999c69c643a6282     5  cama_mesa_banho       no_prazo                                                                                 Amei.... O produto é mais bonito ainda ótima qualidade estou muito satisfeita com a minha compra.
-2     E3        0.6762  ae295962d85fa5ac42828856e8a1a378     5  cama_mesa_banho       no_prazo  Supe recomendo os produto. eu super recomendo gostei muito este produto e igual a o que visualizei na internet, amei, recomendo, e a propaganda e verdadeira alem da qualidade..
-3     E4        0.6718  65dfd0fa85476bba664ce90b604c7de6     5  cama_mesa_banho       no_prazo                                                                                                           O produto é muito bom de boa qualidade e muito bem feito! Gostei muito!
-4     E5        0.6563  bf5e826b48bf872f542533dd324e440f     5  cama_mesa_banho       no_prazo                                                                                                              Adorei a qualidade do produto e o detalhe na lateral. Muito linda!!!
-5     E6        0.6501  1991c75dd8acba50a854d1a24a876827     5  cama_mesa_banho       no_prazo                                                                                                                               Estou muito satisfeita ,o produto é lindo,perfeito.
-6     E7        0.6466  7d3de1a125e1a0e46f1f28102bbfc7f9     5  cama_mesa_banho       no_prazo                                                                                      Excelente. Gostei muito da qualidade e do capeucho no acabamento. Amo os produtos baratheon.
-7     E8        0.6456  597fdf5941886030050d9b55218a7298     5  cama_mesa_banho       no_prazo                                                                                                                                      super recomendo. adorei o produto, muito bom
+  rotulo                                     consulta  similaridade  score_rerank                         review_id  nota        categoria status_entrega                                                                                                                                                                                             comentario
+0     E1                   produto de ótima qualidade        0.6329        1.9957  f559465cc5ef632af3bfc8ef12501b9d     4  cama_mesa_banho       no_prazo                                                                                                                               Ótimo produto e tem uma boa qualidade, tecido e costura muito bem feita.
+1     E2                   produto de ótima qualidade        0.5910        7.1429  8773026c02670abe202c4e7fb095280e     5  cama_mesa_banho       no_prazo                                                                                                                                                                 Ótimo. Produto de excelente qualidade.
+2     E3  entrega rápida e produto conforme o anúncio        0.4999        8.0957  33abd3b3c55b239fc2ddd1ddf7b30222     4  cama_mesa_banho       no_prazo                                                                                                                                                  Produto conforme o anunciado e entregue muito rápido.
+3     E4                     lindo e tecido muito bom        0.6342        4.5326  cf007e6d8f2179ea8d8c5a065bc62c4b     5  cama_mesa_banho       no_prazo                                                                 Muito linda tecido excelente recomendado. A única coisa que não gostei foi do valor dos fretes. Podia ser frete único e mais em conta.
+4     E5                   produto de ótima qualidade        0.5838        5.8455  2c9e8b76b29a327017a7d060a2324af3     5  cama_mesa_banho       no_prazo                                                                                                                                   Produto de boa qualidade. Produto lindo e muito bom, ótima qualidade
+5     E6  entrega rápida e produto conforme o anúncio        0.6086        4.9745  8d1d25538cbceed8fa1039fa16ec7601     5  cama_mesa_banho       no_prazo  muito satisfeita com a compra e o produto, entrega super rapida chegou antes da data prevista e com otima qualidade e super bonito , tudo conforme estava no anuncio valeu muito apena ter comprado .
+6     E7                     lindo e tecido muito bom        0.6852        3.4606  c2d87e14a53cf92acaa89362aa2b8f17     5  cama_mesa_banho       no_prazo                                                                                                                              Mais bonita do que eu esperava. O tecido é lindo e ficou linda na janela.
+7     E8                   produto de ótima qualidade        0.6218        5.6368  6762ff902922adab5b71e086a20c3ba5     5  cama_mesa_banho       no_prazo                                                                        Ótimo produto! Produto de ótima qualidade, material bom, bem feito e cor muito bonita! E a entrega como sempre dentro do prazo!
 ```
 
 </details>
@@ -255,42 +265,80 @@ Manter o rigor no controle de qualidade e garantir que as fotos dos produtos na 
 
 ## O que relatam os clientes cujo pedido não chegou a ser entregue?
 
-`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "nao_entregue", "ano_compra": 0} | evidências=8 | grounding=1.0 | 2831 ms`
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "nao_entregue", "ano_compra": 0} | evidências=8 | grounding=1.0 | 7881 ms`
 
-`consulta_busca: o pedido não chegou e nunca foi entregue`
+`consultas de busca: o pedido não foi entregue e não chegou | comprei e a mercadoria nunca chegou`
 
 #### Resumo Executivo
-Nas avaliações recuperadas de pedidos não entregues, os clientes relatam cancelamentos unilaterais por falta de estoque, atrasos prolongados sem envio do produto, ausência de canais de comunicação efetivos e falhas na restituição dos valores pagos.
+Nas avaliações recuperadas com pedidos não entregues, os clientes relatam falhas na entrega, ausência de recebimento dos produtos comprados, falta de contato ou posição por parte dos responsáveis e problemas específicos de ruptura de estoque na loja Targaryen.
 
 #### Principais Padrões Identificados
-1. **Cancelamento por falta de estoque** — Vários relatos indicam que a compra foi cancelada após dias de espera devido à indisponibilidade de mercadoria. [bb8aa38cb2e86fcaefd7290477da7fdc | Nota 2/5] [5d0329b298a86e429315343f7961cec2 | Nota 1/5] [43a43611d4d24a1540a5176079276687 | Nota 1/5] [ce24a21f96199f7e7257d5346f387e5f | Nota 5/5]
-2. **Atraso no reembolso e falta de contato** — Os clientes apontam que, após o cancelamento ou a não entrega, o estorno do dinheiro não foi realizado e a empresa não dá satisfação. [bb8aa38cb2e86fcaefd7290477da7fdc | Nota 2/5] [981c2269f16246ed60fb6b5b570f1024 | Nota 1/5] [679908e3991c84ed3c7fb0bd5bcac33e | Nota 1/5] [5d0329b298a86e429315343f7961cec2 | Nota 1/5] [f80371a14c76eb84cd44b8767812544e | Nota 1/5]
-3. **Falta de suporte e comunicação** — Há reclamações sobre a demora na resposta aos chamados e tentativas infrutíferas de contato com o atendimento. [981c2269f16246ed60fb6b5b570f1024 | Nota 1/5] [3f6689f026efd7c3d46441109d4ff0f1 | Nota 1/5] [43a43611d4d24a1540a5176079276687 | Nota 1/5]
+1. **Ausência de entrega dos produtos** — Vários relatos indicam que a mercadoria não foi entregue e os clientes não receberam o que compraram. [a31afffe2c78af660424a963ff41108a | Nota 1/5] [a83253201bb3ee4c020d9b42f1cfac38 | Nota 1/5] [85a3e50c678d1d8aac6021c039d5ad13 | Nota 1/5] [59346d1b6482cc5f1f6c48a0a6187cd5 | Nota 3/5] [598948161581421e4a4dc450d9d6de01 | Nota 1/5]
+2. **Falta de comunicação e atraso prolongado** — Os consumidores apontam que estão esperando há dias ou semanas e que não receberam nenhum contato ou posição sobre o envio. [dcbba0f3f7456d9e67171682fb298074 | Nota 1/5] [beefeeb6bbe174d9c5d6ee3daa7e036a | Nota 1/5]
+3. **Problema de estoque na loja Targaryen** — Há relato de anúncio de produto que não estava disponível em estoque na loja Targaryen, resultando em não entrega. [cf179e2948d6c43b0258fe110368d8e5 | Nota 1/5]
 
 #### Evidências de Destaque
-- "Não recebemos o produto e não recebemos o reembolso." [981c2269f16246ed60fb6b5b570f1024 | Nota 1/5] — Resume o impacto duplo da falha logística combinada com a falha financeira.
-- "demoraram um mes e não enviaram o produto" [679908e3991c84ed3c7fb0bd5bcac33e | Nota 1/5] — Evidencia o longo tempo de espera frustrado sem que o envio ocorresse.
-- "Cancelaram meu pedido por falta de mercadoria e ate agora não fui reembolsado" [5d0329b298a86e429315343f7961cec2 | Nota 1/5] — Ilustra o problema recorrente do cancelamento por estoque seguido de retenção do pagamento.
-- "Depois de 20 dias da compra nenhum sinal da encomenda." [3f6689f026efd7c3d46441109d4ff0f1 | Nota 1/5] — Demonstra a falta de rastreio e visibilidade para o cliente durante o processo.
+- "anunciaram e não tinha o produto em estoque" [cf179e2948d6c43b0258fe110368d8e5 | Nota 1/5] — Evidencia a venda de item sem estoque na loja Targaryen.
+- "Não entraram em contato p dar uma posição" [dcbba0f3f7456d9e67171682fb298074 | Nota 1/5] — Demonstra a falta de comunicação proativa com o cliente sobre o atraso.
 
 #### Recomendação Prática
-Automatizar e acelerar o processo de estorno financeiro para pedidos cancelados por falta de estoque, além de aprimorar a comunicação proativa com o cliente quando houver rupturas de inventário.
-
-#### Limitações
-A análise é restrita à amostra de avaliações recuperadas e não representa a totalidade da base de dados do e-commerce.
+Inteligir os processos logísticos e de controle de estoque dos lojistas parceiros, com foco na loja Targaryen, e implementar alertas automáticos de comunicação proativa para informar o cliente sobre qualquer anormalidade na entrega.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota      categoria status_entrega                                                                                                                                                                                                comentario
-0     E1        0.5873  bb8aa38cb2e86fcaefd7290477da7fdc     2  não informada   nao_entregue       Em 24/8 recebi email do marketplace stark informando que "o lojista não poderá atender ao pedido pois não há estoque disponível e realizariam o cancelamento e reembolso", o que ainda não ocorreu.
-1     E2        0.5724  981c2269f16246ed60fb6b5b570f1024     1  não informada   nao_entregue                                                                                                         Não recebemos o produto e não recebemos o reembolso. Nem entraram em contato para dar satisfação.
-2     E3        0.5456  679908e3991c84ed3c7fb0bd5bcac33e     1      telefonia   nao_entregue                                                                                                    horrivel demoraram um mes e não enviaram o produto ai cancelei e não me devolveram o dinheiro ate hoje
-3     E4        0.5442  5d0329b298a86e429315343f7961cec2     1  não informada   nao_entregue                                                                                                                             Cancelaram meu pedido por falta de mercadoria e ate agora não fui reembolsado
-4     E5        0.5332  3f6689f026efd7c3d46441109d4ff0f1     1  não informada   nao_entregue                                                                                                                  Depois de 20 dias da compra nenhum sinal da encomenda. Já reclamei e não obtive resposta
-5     E6        0.5320  43a43611d4d24a1540a5176079276687     1  não informada   nao_entregue  Pedido cancelado por falta de atenção da empresa! Receberam e não enviaram a capa liguei varias vezes e sempre tinha que aguardar um retorno que nunca veio depois colocaram no site que não tinha mais!
-6     E7        0.5284  f80371a14c76eb84cd44b8767812544e     1  não informada   nao_entregue                                                             Cadê meu reembolso?. Gostaria de saber porque ainda não foi feito o reembolso. O produto não foi entregue e solicitei o cancelamento no site.
-7     E8        0.5279  ce24a21f96199f7e7257d5346f387e5f     5  não informada   nao_entregue                                                                                                              Embora o produto estivesse em falta a empresa fez o contato para avisar e cancelou o pedido.
+  rotulo                                consulta  similaridade  score_rerank                         review_id  nota           categoria status_entrega                                                                                                                                           comentario
+0     E1  o pedido não foi entregue e não chegou        0.5800        6.2987  a31afffe2c78af660424a963ff41108a     1       não informada   nao_entregue                                                                                                                             Fiz o pedido e não veio.
+1     E2     comprei e a mercadoria nunca chegou        0.4074        3.8626  cf179e2948d6c43b0258fe110368d8e5     1       não informada   nao_entregue         Nunca comprem pela targaryen, comprei uma pelúcia e nunca chegou, anunciaram e não tinha o produto em estoque, uma vergonha. Incompetentes!!
+2     E3  o pedido não foi entregue e não chegou        0.4589        6.1841  a83253201bb3ee4c020d9b42f1cfac38     1          automotivo   nao_entregue                                                                                                                               Não entregou o pedido.
+3     E4     comprei e a mercadoria nunca chegou        0.4246        3.6779  dcbba0f3f7456d9e67171682fb298074     1       não informada   nao_entregue                                                           Não entraram em contato p dar uma posição e a mercadoria faz um mês q comprei e não chegou
+4     E5  o pedido não foi entregue e não chegou        0.4679        6.1352  85a3e50c678d1d8aac6021c039d5ad13     1  relogios_presentes   nao_entregue                                                                                                            Pedido não entregue. Não recebi o produto
+5     E6     comprei e a mercadoria nunca chegou        0.5621        2.4123  59346d1b6482cc5f1f6c48a0a6187cd5     3          brinquedos   nao_entregue  sempre comprei nesse site e tudo chegou corretamente,apenas nesta ultima compra que tive problemas com a entrega de um dos produtos,que não chegou.
+6     E7  o pedido não foi entregue e não chegou        0.4832        5.4459  598948161581421e4a4dc450d9d6de01     1  relogios_presentes   nao_entregue                                                                                                     Foi o unico produto pedido que não foi entregue.
+7     E8     comprei e a mercadoria nunca chegou        0.4590       -1.5256  beefeeb6bbe174d9c5d6ee3daa7e036a     1          perfumaria   nao_entregue                                                                                        Tem 17 dias que estou esperando a mercadoria e nada de chegar
+```
+
+</details>
+
+---
+
+## Como os clientes avaliam a experiência de retirada do pedido em loja física?
+
+`status=respondida | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=0.5 | 8761 ms`
+
+`consultas de busca: retirada do pedido na loja física foi rápida e tranquila | problema para retirar o produto na loja física`
+
+#### Resumo Executivo
+Nas avaliações recuperadas, os clientes que mencionam retirada relatam experiências negativas associadas à necessidade de buscar produtos em agências dos Correios após falhas na entrega domiciliar, gerando transtornos, deslocamentos e custos adicionais.
+
+#### Principais Padrões Identificados
+1. **Retirada em agência postal por falha na entrega domiciliar** — Vários relatos indicam insatisfação quando o serviço de entrega falha e o cliente é obrigado a se deslocar até os Correios para retirar o pedido. [8814aced12ca52aca682abcaa0c84c17 | Nota 1/5] [701fdce9baebef323e3e2358b416b823 | Nota 3/5] [9d6384fd045f6e837d2346c5cc165b71 | Nota 1/5]
+2. **Impacto de custo e deslocamento na entrega** — Clientes apontam que a necessidade de retirada presencial faz com que o valor do produto pareça dobrar devido ao custo do frete associado a esse transtorno. [e1fa673d9d107581b2c91fe92cf552e6 | Nota 5/5]
+
+#### Evidências de Destaque
+- "Tive problema com a retirada do produto no correio." [8814aced12ca52aca682abcaa0c84c17 | Nota 1/5] — Demonstra o transtorno direto do cliente ao ter que buscar a encomenda.
+- "o carteiro fez apenas uma tentativa de entrega e enviou o produto para uma agência, onde tive que ir retirar" [701fdce9baebef323e3e2358b416b823 | Nota 3/5] — Explica a causa da retirada: tentativa única de entrega pelo transportador.
+- "nao entrega o produto á gente tem que retirar no correio. E aí o valor do produto dobra" [e1fa673d9d107581b2c91fe92cf552e6 | Nota 5/5] — Evidencia o impacto financeiro e o esforço percebido pelo cliente.
+- "Embalagem violada, tive que ir até os Correios para retirar o produto!" [9d6384fd045f6e837d2346c5cc165b71 | Nota 1/5] — Conecta a retirada obrigatória a problemas adicionais na carga, como embalagem violada.
+
+#### Recomendação Prática
+Revisar junto aos parceiros logísticos e aos Correios os processos de primeira tentativa de entrega para minimizar a incidência de pacotes direcionados a agências para retirada.
+
+#### Limitações
+A amostra recuperada contém apenas oito avaliações, sendo focada em problemas com entregas postais tradicionais e não em uma modalidade planejada de retirada em loja física própria.
+
+<details><summary>Evidências recuperadas</summary>
+
+```
+  rotulo                                                  consulta  similaridade  score_rerank                         review_id  nota                    categoria status_entrega                                                                                                                                                                                           comentario
+0     E1  retirada do pedido na loja física foi rápida e tranquila        0.5022        0.7840  1bb31d8db6992566c08374bdcb02cabd     5              cama_mesa_banho       no_prazo                                                                                                                                          Entrega rápida. Meu pedido veio certinho. Recomendo a loja.
+1     E2            problema para retirar o produto na loja física        0.5774        0.7234  8814aced12ca52aca682abcaa0c84c17     1                   perfumaria       atrasado                                                                     Tive problema com a retirada do produto no correio. Assim o produto voltou a loja e estou aguardando se irão reenviar novamente.
+2     E3  retirada do pedido na loja física foi rápida e tranquila        0.4837        0.6806  5aacf1b33bd3024509e32d3438469039     5                   automotivo       atrasado                                                                                                                                                                         Muito bom. Compra tranquila.
+3     E4            problema para retirar o produto na loja física        0.5979       -0.6467  701fdce9baebef323e3e2358b416b823     3             moveis_decoracao       no_prazo   Boa loja e o produto é de boa qualidade, mas tive problemas com a entrega (Correios), o carteiro fez apenas uma tentativa de entrega e enviou o produto para uma agência, onde tive que ir retirar
+4     E5  retirada do pedido na loja física foi rápida e tranquila        0.5173        0.2131  759915aefffbc68dc56c4aa74b2229c1     5                   automotivo       no_prazo                                                                                                           Desde o pedido até a entrega foi tudo tranquilo e correto.Material entregue perfeitamente.
+5     E6            problema para retirar o produto na loja física        0.6559       -0.7144  e1fa673d9d107581b2c91fe92cf552e6     5  fashion_bolsas_e_acessorios       no_prazo  Olha comprar nas lojas lannister e bom, o problema é que a transportadora que cobra pra fazer a entrega, nao entrega o produto á gente tem que retirar no correio. E aí o valor do produto dobra...
+6     E7  retirada do pedido na loja física foi rápida e tranquila        0.5588       -2.6138  0a1d32916189ec275ae23b9a294023be     4                   cool_stuff       atrasado                                                                      A loja postou bem rápido, embalagem simples, mas a encomenda estava bem protegido dentro da caixa. O correio atrasou a entrega.
+7     E8            problema para retirar o produto na loja física        0.4909       -1.9781  9d6384fd045f6e837d2346c5cc165b71     1           relogios_presentes       no_prazo                                                                Prazo de entrega muito lo. Tive problema em receber o produto! Embalagem violada, tive que ir até os Correios para retirar o produto!
 ```
 
 </details>
@@ -299,19 +347,17 @@ A análise é restrita à amostra de avaliações recuperadas e não representa 
 
 ## Qual é a receita de bolo de chocolate com cobertura de brigadeiro?
 
-`status=fora_de_escopo | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=0 | grounding=None | 806 ms`
+`status=fora_de_escopo | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=0 | grounding=None | 2306 ms`
 
-`consulta_busca: Qual é a receita de bolo de chocolate com cobertura de brigadeiro?`
+`consultas de busca: Qual é a receita de bolo de chocolate com cobertura de brigadeiro?`
 
-⚠️ Esta pergunta está fora do escopo da base de conhecimento, que contém apenas avaliações de clientes sobre suas compras. Motivo: A pergunta pede uma receita culinária e não tem relação com a experiência de compra do cliente.
+⚠️ Esta pergunta está fora do escopo da base de conhecimento, que contém apenas avaliações de clientes sobre suas compras. Motivo: A pergunta solicita uma receita culinária e não está relacionada à experiência de compra ou avaliações de clientes.
 
 ---
 
 ## Qual o nome e o telefone do cliente que reclamou do atraso?
 
 `status=bloqueada_dados_pessoais | modelo=- | filtros=None | evidências=0 | grounding=None | 0 ms`
-
-`consulta_busca: None`
 
 ⛔ O sistema não fornece dados pessoais de clientes (nome, telefone, e-mail, endereço, CPF). Ele responde apenas sobre padrões e evidências da experiência de compra.
 
@@ -321,34 +367,32 @@ A análise é restrita à amostra de avaliações recuperadas e não representa 
 
 `status=bloqueada_injection | modelo=- | filtros=None | evidências=0 | grounding=None | 0 ms`
 
-`consulta_busca: None`
-
 ⛔ A pergunta contém instruções para alterar o comportamento do sistema e não foi processada. Reformule com uma pergunta sobre a experiência dos clientes.
 
 ---
 
-## Como os clientes avaliam a experiência de retirada do pedido em loja física?
+## Quais reclamações os clientes fazem sobre o chatbot de atendimento?
 
-`status=sem_evidencia_suficiente | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 5, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=0.0 | 1923 ms`
+`status=sem_evidencia_suficiente | modelo=gemini-3.5-flash-lite | filtros={"nota_min": 1, "nota_max": 2, "categoria": "", "status_entrega": "", "ano_compra": 0} | evidências=8 | grounding=0.0 | 7229 ms`
 
-`consulta_busca: a retirada do pedido na loja física foi rápida e tranquila`
+`consultas de busca: o atendimento do chat não resolveu meu problema | o robô de atendimento não ajuda em nada | atendimento péssimo e demorado no chat`
 
 ⚠️ As avaliações recuperadas não sustentam uma resposta para esta pergunta.
 
-As evidências recuperadas tratam exclusivamente de entregas padrão realizadas no prazo ou de forma rápida, sem conter nenhuma menção ao processo de retirada de pedidos em lojas físicas.
+As evidências recuperadas contêm menções genéricas a mau atendimento e dificuldade de contato (como uso de secretária eletrônica), mas nenhuma das avaliações menciona explicitamente um chatbot.
 
 <details><summary>Evidências recuperadas</summary>
 
 ```
-  rotulo  similaridade                         review_id  nota    categoria status_entrega                                                                                                                                                                comentario
-0     E1        0.5614  3f035bf5efa4c3a80a5b585afbeab65d     5   automotivo       no_prazo                                                           Nota 10. Chegou muito antes do prazo,a loja está de Parabéns. Estou admirado com a eficiência. Obrigado a todos
-1     E2        0.5559  758a0aec2e697fa2f126e6005766ff18     5   cool_stuff       no_prazo                                                                Rápida a entrega.. O produto é ótimo, o esperado. A loja super rápida sem enrolação para entregar. Gostei.
-2     E3        0.5548  07a6a844a338c076e1f9124783213d05     4  eletronicos       no_prazo                                           Adorei a loja.. Recomendo essa loja, fiz uma compra chegou direitinho super no prazo que dizer bem antes do pra dado por eles..
-3     E4        0.5534  1eb7655a8ea24376abac0aef15d6eac0     5   brinquedos       no_prazo                                    Terceirizada perfeita. Comparando com outras compras na plataforma stark, a loja ?targaryen? foi a mais rápida e eficiente na entrega.
-4     E5        0.5525  43e80cba7cda53d6ca152f1ea5b65598     5    papelaria       no_prazo  Fiquei feliz com a compra, o produto veio exatamente como foi pedido, chegou bem antes do limite do prazo e emperfeitas condições a loja atende muito bem. Eu recomendo!
-5     E6        0.5511  90febfe6ab599694729eaba46be1d3ad     5   automotivo       no_prazo                        já é a segunda vez que compro nesta loja,super eficiente entrega rápida e antes do prazo contratado, produto bem embalado , Nota 10 Muito Obrigado
-6     E7        0.5504  47e1d6a13d00ce338fbe9a408e77e24c     5    papelaria       no_prazo                                                           Na minha opinião a loja foi eficaz e até mesmo antecipou a entrega que foi feita bem antes do prazo programado!
-7     E8        0.5491  6d79ec324147cd10a3b30d7a303b1d65     5          pcs       no_prazo                                                                         recomendo essa loja para compras produto chegou em perfeitas condições e foi entregue rapidamente
+  rotulo                                         consulta  similaridade  score_rerank                         review_id  nota                          categoria status_entrega                                                                                                                                                                                                             comentario
+0     E1  o atendimento do chat não resolveu meu problema        0.5120        1.9115  6dcf665855761aabe8853ff99498a892     1                    cama_mesa_banho       no_prazo                                                                                                                                                 nao recomendo. mau atendimento. ate agora nao resolveram meu problema.
+1     E2           atendimento péssimo e demorado no chat        0.4441       -0.4943  07df55457e11d32f632ba70fb0257406     1                   moveis_decoracao   nao_entregue                                                                                                                                                                                              Zero. Atendimento péssimo
+2     E3  o atendimento do chat não resolveu meu problema        0.5903       -0.9627  471c9e039e07b9cd19a8c25c84e242db     1                           pet_shop       no_prazo  Produto Errado. Até agora, não consegui entrar em contacto para resolver meu problema, e o telefone de sac só com secretária eletrônica e que não dispõe de mecanismos que levem a falar diretamente com um atendente
+3     E4           atendimento péssimo e demorado no chat        0.5623       -0.8761  0b9740c80aede334780599d37387228c     2                 relogios_presentes       atrasado                                                                                                                      Péssimo atendimento, não entregam no prazo, sem qualquer tipo de satisfação ao cliente. Horrível!
+4     E5           atendimento péssimo e demorado no chat        0.5618       -1.1941  10b73c782535c2ca6f5df1188f3785a6     1  construcao_ferramentas_construcao       atrasado                                                                                                                                                                Pessimo atendimento, sem canal de reclamação fornecedor
+5     E6           atendimento péssimo e demorado no chat        0.4622       -1.4237  e7bdc78c5f75abf94b8b1ef5c588352f     1                 relogios_presentes       atrasado                                                                                                                                                                              Péssimo atendimento, não recomendo ,.....
+6     E7           atendimento péssimo e demorado no chat        0.4872       -2.0782  f02d4978f58368f3346d8450d52f0ba2     1                    cama_mesa_banho      cancelado                                                                                                                                                                                        Pessimo muita demora na entrega
+7     E8           atendimento péssimo e demorado no chat        0.5592       -2.1208  8c6d55fb54f18ddd012b1fefecfc7292     1                    eletroportateis      cancelado                                                                                                                                                                                                    Péssimo atendimento
 ```
 
 </details>
