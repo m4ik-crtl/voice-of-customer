@@ -584,7 +584,11 @@ flowchart LR
 | **Logs em Delta** | Uma linha por pergunta e por voto em `gold.app_logs`, gravada em segundo plano pelo SQL warehouse. O notebook 08 mostra o resumo e exporta [`dados/observabilidade/app_logs.csv`](dados/observabilidade) |
 | **Memória da conversa** | Cada aba do navegador é uma sessão, e **Nova conversa** limpa a memória |
 
-**Resultado na execução oficial:** o app alcançou a API do Gemini. A primeira pergunta, *"Quais são os principais problemas relatados pelos clientes?"*, foi respondida pelo `gemini-4-hydrogen` em 62,9 s, com 8 evidências e 2 passos do agente (`buscar_avaliacoes` → `responder_com_busca`).
+<p align="center"><img src="docs/img/app_resposta.png" width="640" alt="Resposta real no Databricks App, com citações e os passos do agente"></p>
+
+<p align="center"><img src="docs/img/mlflow_traces.png" width="900" alt="Trace da pergunta feita no app, no experimento analista-voc do MLflow"></p>
+
+**Resultado na execução oficial:** o app alcançou a API do Gemini. A primeira pergunta, *"Quais são os principais problemas relatados pelos clientes?"*, foi respondida pelo `gemini-4-hydrogen` em 62,9 s, com 8 evidências e 2 passos do agente (`buscar_avaliacoes` → `responder_com_busca`). Depois da atualização com MLflow, a mesma pergunta gerou o trace acima, na aba **Traces** do experimento `analista-voc`, com sessão e tempo de execução (98,9 s, quase todo em espera do plano gratuito do Gemini).
 
 ### Como publicar
 
