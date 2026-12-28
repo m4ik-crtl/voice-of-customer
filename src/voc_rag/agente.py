@@ -70,21 +70,34 @@ class AgenteVoC:
         self.max_passos = max_passos
         self.spark = spark
         self.tabela_logs = tabela_logs
+        self.filtros_fixos = {}   # filtros escolhidos na interface (app): valem para todas as ferramentas do turno
         self.nova_conversa()
 
     def nova_conversa(self):
         self.sessao_id = str(uuid.uuid4())[:8]
         self.memoria = []   # [{"pergunta", "resposta_resumo", "filtros"}]
 
+    def definir_filtros(self, filtros: dict = None) -> dict:
+        """Filtros da interface, já validados. Só ficam os que restringem algo (nota 1–5 e campos vazios saem)."""
+        if not filtros:
+            self.filtros_fixos = {}
+            return {}
+        f = self.pipeline.sanear_filtros(filtros)
+        self.filtros_fixos = {k: v for k, v in f.items()
+                              if not ((k == "nota_min" and v == 1) or (k == "nota_max" and v == 5) or v in ("", 0))}
+        return self.filtros_fixos
+
     # ------------------------------------------------------------------------------------------ ferramentas
     @traceable(run_type="tool", name="buscar_avaliacoes")
     def buscar_avaliacoes(self, pergunta_busca: str) -> dict:
-        res = self.pipeline.responder(pergunta_busca, historico=self.memoria, origem="agente_chat", sessao_id=self.sessao_id)
+        res = self.pipeline.responder(pergunta_busca, filtros_manuais=self.filtros_fixos or None, historico=self.memoria,
+                                      origem="agente_chat", sessao_id=self.sessao_id)
         return res
 
     @traceable(run_type="tool", name="consultar_indicadores")
     def consultar_indicadores(self, indicador: str, categoria: str = "", ordenar_por: str = "volume", limite: int = 10) -> str:
         b = self.base
+        categoria = categoria or self.filtros_fixos.get("categoria", "")
         if categoria and categoria in set(b["categoria_principal"].dropna()):
             b = b[b["categoria_principal"] == categoria]
         limite = int(min(max(limite or 10, 1), 20))
@@ -122,7 +135,7 @@ class AgenteVoC:
                        status_entrega: str = "") -> str:
         bz = self.buscador
         filtros = self.pipeline.sanear_filtros({"nota_min": nota_min, "nota_max": nota_max, "categoria": categoria,
-                                                "status_entrega": status_entrega, "ano_compra": 0})
+                                                "status_entrega": status_entrega, "ano_compra": 0, **self.filtros_fixos})
         mascara = bz.mascara(**filtros)
         base_n = int(mascara.sum())
         linhas = []
@@ -156,8 +169,8 @@ class AgenteVoC:
             # acompanhamento curto ("e em informática?"): herda a pergunta anterior
             pergunta = f"{self.memoria[-1]['pergunta']} ({pergunta})"
             t = normalizar(pergunta)
-        categoria = next((c for c in sorted(self.pipeline.categorias, key=len, reverse=True)
-                          if set(c.split("_")) <= set(t.split())), "")
+        categoria = self.filtros_fixos.get("categoria") or next(
+            (c for c in sorted(self.pipeline.categorias, key=len, reverse=True) if set(c.split("_")) <= set(t.split())), "")
         m = re.search(r"(mencion\w*|falam de|citam|sobre)\s+(.+)$", pergunta.lower().strip(" ?!."))
         if re.search(r"quant|frequen|mencion", t) and m:
             termos = [x.strip(" ?!.") for x in re.split(r",|;| e | ou ", m.group(2)) if len(x.strip(" ?!.")) > 2][:6]
@@ -197,6 +210,9 @@ class AgenteVoC:
             partes.append("CONVERSA ANTERIOR (mais recente por último):\n" + "\n".join(
                 f"- Usuário: {m['pergunta']}\n  Resposta (resumo): {m['resposta_resumo']}" for m in self.memoria[-3:]))
         partes.append(f"PERGUNTA ATUAL: {pergunta}")
+        if self.filtros_fixos:
+            partes.append("FILTROS ESCOLHIDOS PELO USUÁRIO NA INTERFACE (já aplicados automaticamente em todas as "
+                          f"ferramentas; considere-os na resposta): {json.dumps(self.filtros_fixos, ensure_ascii=False)}")
         if passos:
             partes.append("PASSOS JÁ EXECUTADOS:\n" + "\n\n".join(
                 f"[passo {p['passo']}] ação={p['acao']} argumentos={json.dumps(p['argumentos'], ensure_ascii=False)}\n"
@@ -212,10 +228,13 @@ class AgenteVoC:
         return texto, len(invalidas)
 
     @traceable(run_type="chain", name="agente_voc")
-    def perguntar(self, pergunta: str) -> dict:
+    def perguntar(self, pergunta: str, filtros: dict = None) -> dict:
+        """filtros (opcional): nota_min, nota_max, categoria, status_entrega, ano_compra escolhidos na interface."""
         t0 = time.time()
+        filtros_interface = self.definir_filtros(filtros) if filtros is not None else self.filtros_fixos
         turno = {"sessao_id": self.sessao_id, "turno": len(self.memoria) + 1, "pergunta": pergunta, "passos": [],
-                 "evidencias": pd.DataFrame(), "modelos": [], "tokens": 0, "citacoes_invalidas": 0}
+                 "evidencias": pd.DataFrame(), "modelos": [], "tokens": 0, "citacoes_invalidas": 0,
+                 "filtros_interface": dict(filtros_interface)}
 
         def concluir(status, resposta_md, filtros=None):
             turno.update(status=status, resposta=resposta_md, latencia_ms=int((time.time() - t0) * 1000))

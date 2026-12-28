@@ -152,3 +152,53 @@ class RerankerONNX(_BaseONNX):
             logits, _ = self._rodar(self.tok.encode_batch([(a, b) for a, b in lote]))
             saida.append(logits[:, 0].astype("float32"))
         return np.concatenate(saida) if saida else np.zeros(0, dtype="float32")
+
+
+# ---------------------------------------------------------------- experimento: quantização int8
+def comparar_int8(pasta_modelos: str, df_docs, E, golden: list, julgamentos, destino_int8: str = "/tmp/voc_int8") -> dict:
+    """Quantiza os dois modelos para int8 e compara com fp32 nas consultas do golden set (busca híbrida + re-ranking).
+
+    `julgamentos`: DataFrame com id, review_id e nota (0/1/2) do notebook 06; pares não julgados contam como 0.
+    Medido neste projeto: int8 nos dois modelos perde ~0,05 de nDCG@10 e uma pergunta legítima cairia na trava de
+    evidência; só o embedding em int8 perde ~0,03. Por isso o app usa os modelos em fp32.
+    """
+    import shutil
+    import time
+
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+
+    from .busca import BuscadorVoC
+    for p in [PASTA_EMBED, PASTA_RERANK]:
+        d = os.path.join(destino_int8, p)
+        os.makedirs(d, exist_ok=True)
+        for a in os.listdir(os.path.join(pasta_modelos, p)):
+            if a != "model.onnx":
+                shutil.copy2(os.path.join(pasta_modelos, p, a), d)
+        quantize_dynamic(os.path.join(pasta_modelos, p, "model.onnx"), os.path.join(d, "model.onnx"),
+                         weight_type=QuantType.QInt8)
+    notas = {(r.id, r.review_id): int(r.nota) for r in julgamentos.itertuples()}
+
+    def ndcg(ids, qid, k=10):
+        rel = [notas.get((qid, r), 0) for r in ids[:k]]
+        ideal = sorted([v for (q, _), v in notas.items() if q == qid], reverse=True)[:k]
+        dcg = sum((2 ** x - 1) / np.log2(i + 2) for i, x in enumerate(rel))
+        idcg = sum((2 ** x - 1) / np.log2(i + 2) for i, x in enumerate(ideal))
+        return dcg / idcg if idcg else 0.0
+
+    configs = {"fp32": (pasta_modelos, pasta_modelos), "int8_embedding": (destino_int8, pasta_modelos),
+               "int8_ambos": (destino_int8, destino_int8)}
+    res, base = {}, None
+    for nome, (p_emb, p_rr) in configs.items():
+        b = BuscadorVoC(df_docs, E, EmbedderONNX(os.path.join(p_emb, PASTA_EMBED)),
+                        reranker=RerankerONNX(os.path.join(p_rr, PASTA_RERANK)))
+        t0, ranks = time.time(), {}
+        for q in golden:
+            out, _ = b.buscar(q["consulta"], q["filtros"], k=10, estrategia="hibrida_rerank", pool=30)
+            ranks[q["id"]] = ([df_docs.at[x["idx"], "review_id"] for x in out], [x["score_rerank"] for x in out])
+        base = base or ranks
+        res[nome] = {"ndcg@10": round(float(np.mean([ndcg(v[0], q) for q, v in ranks.items()])), 3),
+                     "sobreposicao_top10": round(float(np.mean([len(set(v[0]) & set(base[q][0])) / 10
+                                                                for q, v in ranks.items()])), 3),
+                     "pior_melhor_evidencia": round(float(min(max(v[1]) for v in ranks.values())), 2),
+                     "latencia_ms": round((time.time() - t0) / len(golden) * 1000)}
+    return res

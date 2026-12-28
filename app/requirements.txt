@@ -14,3 +14,4 @@ markdown
 databricks-sdk>=0.60
 fastapi
 uvicorn
+mlflow-tracing>=3.1     # traces e feedback no experimento do MLflow

@@ -17,6 +17,12 @@
   .aviso.erro { background: #fdecec; color: #8f1d1d; }
   .area { max-width: 1100px; margin: 12px auto; padding: 0 16px; }
   .voc-wrap { max-width: none; min-height: 260px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; background: #f6f7fb; border: 1px solid #e3e6ee;
+             border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .filtros label { display: flex; flex-direction: column; font-size: 12px; color: #5b6475; gap: 3px; }
+  .filtros select { padding: 7px 8px; border: 1px solid #d5d9e2; border-radius: 8px; font-size: 13px; background: #fff; min-width: 110px; }
+  .filtros .titulo { font-size: 13px; font-weight: 600; color: #1f2430; align-self: center; margin-right: 4px; }
+  .filtros .limpar { background: transparent; color: #0a8f84; padding: 7px 6px; font-size: 13px; }
   .entrada { display: flex; gap: 8px; margin-top: 12px; }
   .entrada input { flex: 1; padding: 12px 14px; border: 1px solid #d5d9e2; border-radius: 10px; font-size: 15px; }
   .entrada input:focus { outline: 2px solid #0a8f84; border-color: #0a8f84; }
@@ -26,7 +32,15 @@
   .nova { background: #eef0f4; color: #1f2430; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .chip { background: #eef7f6; color: #0b5f58; border: 1px solid #cfe9e6; border-radius: 999px; padding: 7px 12px; font-size: 13px; }
-  .pensando { color: #5b6475; font-size: 14px; padding: 8px 4px; }
+  .etapas { background: #ffffff; border: 1px dashed #cfe9e6; border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 13px; color: #1f2430; }
+  .etapas .linha { padding: 2px 0; }
+  .etapas .linha.feita { color: #5b6475; }
+  .etapas .t { color: #9aa3af; }
+  .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 13px; color: #5b6475; }
+  .acoes button { background: #f6f7fb; border: 1px solid #e3e6ee; padding: 5px 10px; font-size: 14px; border-radius: 8px; }
+  .acoes button.marcado { background: #eef7f6; border-color: #0a8f84; }
+  .acoes a { color: #0a8f84; text-decoration: none; }
+  .acoes input { padding: 5px 8px; border: 1px solid #d5d9e2; border-radius: 8px; font-size: 13px; min-width: 260px; }
   .rodape { max-width: 1100px; margin: 0 auto 24px; padding: 0 16px; color: #9aa3af; font-size: 12px; }
 </style>
 </head>
@@ -37,9 +51,16 @@
   </div>
   <div id="aviso" class="aviso carregando">Carregando os modelos e o índice de 40 mil avaliações…</div>
   <div class="area">
-    <div class="voc-wrap"><div id="conversa"><div class="voc-empty">Faça uma pergunta ou clique numa sugestão abaixo.</div></div>
-      <div id="pensando" class="pensando" hidden>⏳ O agente está buscando evidências… (no plano gratuito do Gemini, pode levar alguns segundos)</div>
+    <div class="filtros" id="filtros">
+      <span class="titulo">Filtros</span>
+      <label>Categoria<select id="f_categoria"><option value="">Todas</option></select></label>
+      <label>Nota mínima<select id="f_nota_min"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      <label>Nota máxima<select id="f_nota_max"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+      <label>Situação da entrega<select id="f_status_entrega"><option value="">Todas</option></select></label>
+      <label>Ano da compra<select id="f_ano_compra"><option value="0">Todos</option></select></label>
+      <button class="limpar" id="limpar" title="Volta aos filtros padrão">Limpar</button>
     </div>
+    <div class="voc-wrap"><div id="conversa"><div class="voc-empty">Faça uma pergunta ou clique numa sugestão abaixo. Os filtros acima valem para todas as ferramentas do agente.</div></div></div>
     <div class="entrada">
       <input id="pergunta" placeholder="Ex.: O que os clientes reclamam quando o pedido atrasa?" maxlength="600" autocomplete="off">
       <button id="enviar" class="enviar">Perguntar</button>
@@ -47,43 +68,137 @@
     </div>
     <div id="chips" class="chips"></div>
   </div>
-  <div class="rodape">Voice of Customer Intelligence com RAG · Tech Challenge Fase 4 · FIAP · busca híbrida + re-ranking, agente ReAct e Gemini</div>
+  <div class="rodape">Voice of Customer Intelligence com RAG · Tech Challenge Fase 4 · FIAP · busca híbrida + re-ranking, agente ReAct, Gemini e MLflow Tracing</div>
 <script>
   const SUGESTOES = {{SUGESTOES}};
   let sessao = Math.random().toString(16).slice(2, 10);
-  let pronto = false, primeira = true;
+  let pronto = false, primeira = true, ocupado = false;
   const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function aviso(texto, classe) { const a = $("aviso"); a.textContent = texto; a.className = "aviso " + classe; a.hidden = !texto; }
+
+  async function carregarOpcoes() {
+    const o = await (await fetch("api/opcoes")).json();
+    o.categorias.forEach((c) => $("f_categoria").insertAdjacentHTML("beforeend", `<option value="${esc(c)}">${esc(c.replaceAll("_", " "))}</option>`));
+    o.status.forEach((s) => $("f_status_entrega").insertAdjacentHTML("beforeend", `<option value="${esc(s.valor)}">${esc(s.rotulo)}</option>`));
+    o.anos.forEach((a) => $("f_ano_compra").insertAdjacentHTML("beforeend", `<option value="${a}">${a}</option>`));
+  }
 
   async function acompanharCarga() {
     try {
       const e = await (await fetch("api/estado")).json();
       if (e.erro) { aviso("Erro ao carregar: " + e.erro + " (veja a aba Logs do app).", "erro"); return; }
       if (!e.pronto) { aviso("Carregando: " + e.etapa + "… (" + e.segundos + " s)", "carregando"); setTimeout(acompanharCarga, 2000); return; }
-      pronto = true;
+      pronto = true; carregarOpcoes();
       if (e.modo_llm && !e.modo_llm.startsWith("Gemini")) aviso("Modo reduzido: " + e.modo_llm + ".", "modo"); else aviso("", "");
     } catch (err) { setTimeout(acompanharCarga, 3000); }
   }
 
+  function filtros() {
+    return { categoria: $("f_categoria").value, nota_min: +$("f_nota_min").value, nota_max: +$("f_nota_max").value,
+             status_entrega: $("f_status_entrega").value, ano_compra: +$("f_ano_compra").value };
+  }
+
+  function painelEtapas() {
+    if (primeira) { $("conversa").innerHTML = ""; primeira = false; }
+    $("conversa").insertAdjacentHTML("beforeend", '<div class="etapas"><div class="linha">⏳ Enviando a pergunta…</div></div>');
+    return $("conversa").lastElementChild;
+  }
+
+  function mostrarEtapa(painel, ev) {
+    if (ev.evento === "inicio") {
+      painel.querySelectorAll(".linha:not(.feita)").forEach((l) => { if (l.dataset.nome === undefined) l.remove(); });
+      const ultima = painel.lastElementChild;
+      if (ultima && ultima.dataset.nome === ev.nome && !ultima.classList.contains("feita")) return;   // repetição seguida
+      painel.insertAdjacentHTML("beforeend", `<div class="linha" data-nome="${esc(ev.nome)}" data-t0="${Date.now()}">⏳ ${esc(ev.rotulo)}…</div>`);
+    } else {
+      const linhas = [...painel.querySelectorAll(`.linha[data-nome="${ev.nome}"]:not(.feita)`)];
+      const l = linhas[linhas.length - 1];
+      if (l) { l.classList.add("feita"); l.innerHTML = `✓ ${esc(ev.rotulo)} <span class="t">(${String(ev.segundos).replace(".", ",")} s)</span>`; }
+    }
+  }
+
+  function barraAcoes(r) {
+    if (!r.trace_id) return "";
+    const link = r.url_trace ? ` · <a href="${esc(r.url_trace)}" target="_blank" rel="noopener">ver o trace no MLflow ↗</a>` : "";
+    return `<div class="acoes" data-trace="${esc(r.trace_id)}">A resposta ajudou?
+      <button data-v="1" title="Sim">👍</button><button data-v="0" title="Não">👎</button>
+      <input placeholder="Comentário opcional (Enter para enviar)" maxlength="500" hidden>${link}</div>`;
+  }
+
+  async function enviarFeedback(barra, positivo, comentario) {
+    const r = await fetch("api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trace_id: barra.dataset.trace, positivo, comentario: comentario || "", sessao }) });
+    return r.ok;
+  }
+
+  $("conversa").addEventListener("click", async (e) => {
+    const b = e.target.closest(".acoes button"); if (!b) return;
+    const barra = b.closest(".acoes"), positivo = b.dataset.v === "1";
+    barra.querySelectorAll("button").forEach((x) => x.classList.toggle("marcado", x === b));
+    barra.dataset.positivo = positivo ? "1" : "0";
+    await enviarFeedback(barra, positivo, "");
+    const campo = barra.querySelector("input"); campo.hidden = false; campo.focus();
+  });
+  $("conversa").addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter" || !e.target.matches(".acoes input")) return;
+    const barra = e.target.closest(".acoes");
+    if (await enviarFeedback(barra, barra.dataset.positivo === "1", e.target.value)) {
+      e.target.replaceWith(Object.assign(document.createElement("span"), { textContent: "Obrigado pelo comentário!" }));
+    }
+  });
+
+  function concluir(painel, r) {
+    painel.insertAdjacentHTML("afterend", (r.html || "") + barraAcoes(r));
+    painel.remove();
+    const novo = $("conversa").querySelectorAll(".voc-user"); novo[novo.length - 1].scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function perguntarSemStreaming(texto, painel) {
+    const r = await fetch("api/perguntar", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ pergunta: texto, sessao, filtros: filtros() }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "erro");
+    concluir(painel, d);
+  }
+
   async function perguntar(texto) {
     texto = (texto || $("pergunta").value).trim();
-    if (!texto || !pronto) return;
-    $("pergunta").value = ""; $("enviar").disabled = true; $("pensando").hidden = false;
+    if (!texto || !pronto || ocupado) return;
+    ocupado = true; $("pergunta").value = ""; $("enviar").disabled = true;
+    const painel = painelEtapas();
     try {
-      const r = await fetch("api/perguntar", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                body: JSON.stringify({ pergunta: texto, sessao }) });
-      const d = await r.json();
-      if (primeira) { $("conversa").innerHTML = ""; primeira = false; }
-      $("conversa").insertAdjacentHTML("beforeend", d.html || ('<div class="voc-bot">⚠️ ' + (d.erro || "Erro inesperado.") + "</div>"));
-      $("conversa").lastElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
+      const r = await fetch("api/perguntar_stream", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                       body: JSON.stringify({ pergunta: texto, sessao, filtros: filtros() }) });
+      if (!r.ok || !r.body) throw new Error("sem streaming");
+      const leitor = r.body.getReader(), dec = new TextDecoder();
+      let buf = "", terminou = false;
+      while (!terminou) {
+        const { value, done } = await leitor.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const bloco = buf.slice(0, i); buf = buf.slice(i + 2);
+          const dados = bloco.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("");
+          if (!dados) continue;
+          const ev = JSON.parse(dados);
+          if (ev.tipo === "etapa") mostrarEtapa(painel, ev);
+          else if (ev.tipo === "fim") { concluir(painel, ev); terminou = true; }
+          else if (ev.tipo === "erro") throw new Error(ev.mensagem);
+        }
+      }
+      if (!terminou) throw new Error("conexão encerrada");
     } catch (err) {
-      $("conversa").insertAdjacentHTML("beforeend", '<div class="voc-bot">⚠️ Não foi possível falar com o servidor.</div>');
-    } finally { $("enviar").disabled = false; $("pensando").hidden = true; $("pergunta").focus(); }
+      try { await perguntarSemStreaming(texto, painel); }   // proxy sem streaming: tenta a rota simples
+      catch (err2) { painel.outerHTML = '<div class="voc-bot">⚠️ ' + esc(err2.message || "Não foi possível falar com o servidor.") + "</div>"; }
+    } finally { ocupado = false; $("enviar").disabled = false; $("pergunta").focus(); }
   }
 
   $("enviar").onclick = () => perguntar();
   $("pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter") perguntar(); });
+  $("limpar").onclick = () => { ["f_categoria", "f_status_entrega"].forEach((i) => $(i).value = ""); $("f_ano_compra").value = "0"; $("f_nota_min").value = "1"; $("f_nota_max").value = "5"; };
   $("nova").onclick = async () => {
     await fetch("api/nova_conversa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessao }) });
     sessao = Math.random().toString(16).slice(2, 10); primeira = true;

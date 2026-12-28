@@ -379,6 +379,8 @@ Avaliada *offline* sobre os logs do notebook 05, sem chamar o pipeline de novo:
 | `gold.agente_logs` (Delta) | Uma linha por turno do chat: ferramentas chamadas e o raciocínio de cada passo, modelos, tokens, citações removidas e latência |
 | LangSmith (opcional) | Trace navegável de cada pergunta: `agente_voc` → ferramenta → `interpretar_pergunta` → `recuperar_evidencias` → `gerar_resposta` → `gemini_rotativo` |
 | MLflow | Cada avaliação do notebook 06 vira um experimento, com uma execução por estratégia |
+| MLflow Tracing (app) | Cada pergunta feita no Databricks App vira um trace no experimento `analista-voc`, com os votos 👍/👎 como avaliação humana ([seção 18](#18-bônus-o-analista-voc-como-databricks-app)). Nos notebooks, `os.environ["VOC_MLFLOW_TRACING"] = "true"` liga o mesmo tracing |
+| `gold.app_logs` (Delta) | Uma linha por pergunta e por voto no app |
 | `dados/observabilidade/` | Os logs exportados em CSV, para consulta no GitHub |
 
 <p align="center"><img src="docs/img/latencia_por_etapa.png" width="720" alt="Latência por etapa"></p>
@@ -554,43 +556,77 @@ voice-of-customer/
 
 ## 18. Bônus: o Analista VoC como Databricks App
 
-> Feito depois da gravação do vídeo, por isso não aparece nele.
+O chat do notebook 07 também está publicado como uma **aplicação web** no Databricks, com link próprio e sem abrir notebook. É a forma que a Databricks recomenda para agentes novos. Um agente com várias etapas, ferramentas, memória de conversa e interface é código Python comum, versionado no Git. O **Model Serving** continua sendo o lugar dos modelos que o agente chama.
 
-O chat do notebook 07 também pode ser publicado como uma **aplicação web** no Databricks, com link próprio e sem abrir notebook. É a forma que a Databricks recomenda para agentes novos. Um agente com várias etapas, ferramentas, memória de conversa e interface é código Python comum, versionado no Git. O **Model Serving** continua sendo o lugar dos modelos que o agente chama.
+O link só abre para usuários do workspace. O app aparece funcionando no vídeo.
 
 ```mermaid
 flowchart LR
-    U([Gestor no navegador]) --> APP[Databricks App<br/>FastAPI + página do chat]
+    U([Gestor no navegador]) -->|pergunta + filtros| APP[Databricks App<br/>FastAPI + página do chat]
+    APP -->|etapas ao vivo| U
     APP --> AG[AgenteVoC + PipelineVoC<br/>mesmo módulo voc_rag]
     AG --> ONNX[Embeddings e re-ranking<br/>em ONNX]
     AG --> GEM[Gemini]
     APP -. service principal .-> VOL[(Volume UC<br/>índice, base Gold, KPIs, modelos)]
     APP -. recurso de segredo .-> SEC[(Escopo de segredos<br/>voc_rag)]
+    APP -->|traces + votos 👍/👎| MLF[(Experimento MLflow<br/>analista-voc)]
+    APP -->|SQL warehouse| LOG[(gold.app_logs)]
 ```
 
-**Como publicar:** execute o notebook [`08_app_analista_voc`](notebooks/08_app_analista_voc.ipynb) depois do 04. Ele:
+### O que o app oferece
+
+| Recurso | Como funciona |
+|---|---|
+| **Etapas ao vivo** | A página mostra cada etapa do agente no momento em que acontece: decisão, ferramenta, interpretação da pergunta, busca híbrida com re-ranking e geração, com o tempo de cada uma. Usa Server-Sent Events, e as etapas saem dos mesmos spans do tracing |
+| **Filtros na interface** | Categoria, nota mínima e máxima, situação da entrega e ano da compra. Valem para as três ferramentas do agente e entram no prompt, para que a resposta leve o recorte em conta |
+| **Trace de cada resposta** | Cada pergunta vira um trace no **MLflow** com a árvore `analista_voc_app` → `agente_voc` → ferramenta → `interpretar_pergunta` → `recuperar_evidencias` → `gerar_resposta` → `gemini_rotativo`, com o usuário e a sessão nos metadados. A resposta traz o link **ver o trace no MLflow** |
+| **Feedback 👍/👎** | O voto, e um comentário opcional, ficam no trace como **avaliação humana** (`mlflow.log_feedback`) e numa linha da tabela de logs |
+| **Logs em Delta** | Uma linha por pergunta e por voto em `gold.app_logs`, gravada em segundo plano pelo SQL warehouse. O notebook 08 mostra o resumo e exporta [`dados/observabilidade/app_logs.csv`](dados/observabilidade) |
+| **Memória da conversa** | Cada aba do navegador é uma sessão, e **Nova conversa** limpa a memória |
+
+**Resultado na execução oficial:** o app alcançou a API do Gemini. A primeira pergunta, *"Quais são os principais problemas relatados pelos clientes?"*, foi respondida pelo `gemini-4-hydrogen` em 62,9 s, com 8 evidências e 2 passos do agente (`buscar_avaliacoes` → `responder_com_busca`).
+
+### Como publicar
+
+Execute o notebook [`08_app_analista_voc`](notebooks/08_app_analista_voc.ipynb) depois do 04. Ele:
 1. exporta para o Volume a base Gold, os KPIs e os dois modelos convertidos para **ONNX**, conferindo que as saídas batem com as do `sentence-transformers`;
 2. guarda as chaves do `credenciais.txt` num escopo de segredos (`voc_rag`);
-3. monta a pasta de publicação com [`app/`](app) e uma cópia de `src/voc_rag`, e gera o `app.yaml`;
-4. cria o app com os recursos de que ele precisa (leitura do Volume e dos segredos), publica o código e mostra o link.
+3. cria o experimento do MLflow (`/Users/<você>/analista-voc`) e a tabela `gold.app_logs`;
+4. monta a pasta de publicação com [`app/`](app) e uma cópia de `src/voc_rag`, e gera o `app.yaml`;
+5. cria o app com os recursos de que ele precisa, publica o código e mostra o link;
+6. mostra as perguntas, os votos e o link dos traces, e exporta os logs em CSV.
 
 Não é preciso instalar a CLI do Databricks: o notebook usa o SDK com o seu próprio login.
 
-**O que muda em relação ao notebook 07:**
+### O que muda em relação ao notebook 07
 
 | Notebook 07 | App |
 |---|---|
 | `sentence-transformers` com PyTorch | Os mesmos modelos em ONNX, só com `onnxruntime`. Na conversão, o cosseno entre os embeddings foi 1,000000 e a diferença máxima no re-ranking, 0,000003 |
-| Artefatos lidos direto do Volume | Baixados do Volume pela API de arquivos, com o service principal do app |
+| Artefatos lidos direto do Volume | Baixados do Volume em paralelo pela API de arquivos, com o service principal do app |
 | Chaves no `credenciais.txt` | Chaves num escopo de segredos, entregues ao app por `valueFrom` |
-| Logs em tabela Delta | Logs na aba **Logs** do app (uma linha `turno {...}` por pergunta) e traces no LangSmith |
-| Widgets no notebook | Página web em tema claro, com sugestões, memória da conversa e as citações destacadas |
+| Logs em `gold.agente_logs` (Spark) | Logs em `gold.app_logs` pelo SQL warehouse, traces no MLflow e, se houver chave, no LangSmith |
+| Widgets no notebook | Página web em tema claro, com filtros, etapas ao vivo, votos e as citações destacadas |
 
-**Configuração fora do código:** o recurso é declarado no app, chega ao `app.yaml` por `valueFrom` e ao código por `os.environ`. **Identidade própria:** o app tem um service principal com acesso só ao Volume e aos segredos declarados.
+**Recursos declarados no app:** leitura do Volume, leitura dos segredos, escrita no experimento do MLflow, uso do SQL warehouse e escrita em `gold.app_logs`. Cada recurso chega ao código por `valueFrom` no `app.yaml` e `os.environ`, e o app tem um **service principal** próprio, com acesso só a isso.
 
-**Limites do Free Edition:** até 3 apps por conta. Cada app para sozinho 24 horas depois de iniciado ou publicado; para religar, clique em **Start** na página do app ou execute a última célula do notebook 08. Os apps têm 2 vCPUs e 6 GB de RAM: no teste local, o Analista VoC usou cerca de 2 GB e ficou pronto em cerca de 20 segundos, sem contar o download de aproximadamente 1 GB do Volume.
+### Modelos em int8: testado e descartado
 
-**Se o app não alcançar a API do Gemini:** o acesso de saída dos apps no Free Edition é restrito a alguns domínios. Nesse caso, a página avisa e o agente continua respondendo com o roteador por regras e respostas extrativas: as mesmas buscas, filtros, contagens e citações, sem texto gerado.
+Os modelos em ONNX somam cerca de 1 GB, que o app baixa do Volume a cada reinício. A quantização int8 deixaria cada um com cerca de um quarto do tamanho. Antes de adotar, medimos o efeito nas 30 consultas do golden set, com os julgamentos da avaliação oficial:
+
+| Modelos | nDCG@10 | Top-10 igual ao fp32 | Pior "melhor evidência" | Latência por consulta |
+|---|---|---|---|---|
+| **fp32 (adotado)** | **0,907** | 100% | −0,01 | 847 ms |
+| Só o embedding em int8 | 0,877 | 93% | −0,01 | 898 ms |
+| Os dois em int8 | 0,857 | 80% | **−1,32** | 355 ms |
+
+Com os dois modelos em int8, a busca perde 0,05 de nDCG@10 e uma pergunta legítima cairia na trava da melhor evidência (−1,0). O app usa fp32, e o download ficou mais rápido por ser feito em paralelo. A medição está na célula opcional do notebook 08 (`comparar_int8` em [`src/voc_rag/onnx_modelos.py`](src/voc_rag/onnx_modelos.py)). O nDCG de 0,907 com fp32 é o mesmo da avaliação oficial, o que confirma que a medição é comparável.
+
+### Limites do Free Edition
+
+- Até 3 apps por conta. Cada app para sozinho 24 horas depois de iniciado ou publicado; para religar, clique em **Start** na página do app ou execute a última célula do notebook 08.
+- Os apps têm 2 vCPUs e 6 GB de RAM. O Analista VoC usa cerca de 2 GB e atende uma pergunta por vez.
+- O acesso de saída dos apps é restrito a alguns domínios. Na execução oficial o Gemini foi alcançado. Se em outro workspace não for, a página avisa e o agente continua respondendo com o roteador por regras e respostas extrativas: as mesmas buscas, filtros, contagens e citações, sem texto gerado.
 
 ---
 

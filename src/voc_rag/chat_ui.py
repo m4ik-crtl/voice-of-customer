@@ -66,7 +66,7 @@ def render_turno(t: dict) -> str:
             tempo = f' <span style="color:#9aa1ad">({round(p["ms"] / 1000, 1)} s)</span>' if p.get("ms") else ""
             itens += (f"<li>{ICONES.get(p['acao'], '•')} <b>{p['acao']}</b> — "
                       f"{html.escape(str(p.get('raciocinio', '')))}{resumo}{tempo}</li>")
-        partes.append(f'<details class="voc-steps"><summary>Como o agente chegou à resposta ({len(t["passos"])} passos)</summary><ol>{itens}</ol></details>')
+        partes.append(f'<details class="voc-steps"><summary>Como o agente chegou à resposta ({len(t["passos"])} passo{"s" if len(t["passos"]) != 1 else ""})</summary><ol>{itens}</ol></details>')
     ev = t.get("evidencias")
     if ev is not None and len(ev):
         linhas = "".join(
