@@ -90,16 +90,31 @@ def verificar_equivalencia(pasta: str) -> dict:
 
 
 # ---------------------------------------------------------------- inferência (app)
+def _preparar_tokenizador(tok, max_len: int):
+    """Liga truncagem e padding nas duas APIs da biblioteca tokenizers.
+
+    Até a 0.x: tok.enable_truncation / tok.enable_padding e o próprio objeto codifica.
+    A partir da 1.0: as opções viram as propriedades `truncation` e `padding`, e quem codifica é tok.compile().
+    """
+    if hasattr(tok, "enable_truncation"):
+        tok.enable_truncation(max_length=max_len)
+        pad_id = tok.token_to_id("<pad>")
+        tok.enable_padding(pad_id=pad_id if pad_id is not None else 1, pad_token="<pad>")
+        return tok
+    from tokenizers import Padding, Truncation
+    pad_id = tok.compile().token_to_id("<pad>")
+    tok.truncation = Truncation(max_length=max_len)
+    tok.padding = Padding(pad_id=pad_id if pad_id is not None else 1, pad_token="<pad>")
+    return tok.compile()
+
+
 class _BaseONNX:
     def __init__(self, pasta: str):
         import onnxruntime as ort
         from tokenizers import Tokenizer
         with open(os.path.join(pasta, "voc_onnx.json"), encoding="utf-8") as f:
             self.meta = json.load(f)
-        self.tok = Tokenizer.from_file(os.path.join(pasta, "tokenizer.json"))
-        self.tok.enable_truncation(max_length=self.meta["max_len"])
-        pad_id = self.tok.token_to_id("<pad>")
-        self.tok.enable_padding(pad_id=pad_id if pad_id is not None else 1, pad_token="<pad>")
+        self.tok = _preparar_tokenizador(Tokenizer.from_file(os.path.join(pasta, "tokenizer.json")), self.meta["max_len"])
         opcoes = ort.SessionOptions()
         opcoes.intra_op_num_threads = max(1, (os.cpu_count() or 2))
         self.sessao = ort.InferenceSession(os.path.join(pasta, "model.onnx"), opcoes, providers=["CPUExecutionProvider"])

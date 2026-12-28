@@ -1,7 +1,7 @@
 # Dependências do app (FastAPI e uvicorn já vêm no ambiente dos Databricks Apps).
 # Sem PyTorch: os modelos rodam em ONNX (ver src/voc_rag/onnx_modelos.py).
 onnxruntime
-tokenizers
+tokenizers>=0.20,<1.0   # versão testada; o código também aceita a API da 1.0
 faiss-cpu
 numpy
 scipy
