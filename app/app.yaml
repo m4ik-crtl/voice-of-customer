@@ -1,0 +1,6 @@
+# Modelo do app.yaml. O notebook 08 gera a versão final na pasta de publicação, com os segredos que existirem
+# (GEMINI_API_KEY e LANGSMITH_API_KEY chegam por valueFrom, a partir dos recursos de segredo do app).
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+env:
+  - name: VOC_VOLUME
+    value: /Volumes/workspace/gold/rag_artifacts

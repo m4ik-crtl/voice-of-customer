@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analista VoC · Voice of Customer com RAG</title>
+{{CSS}}
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #ffffff; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #1f2430; }
+  .topo { max-width: 1100px; margin: 0 auto; padding: 22px 16px 6px; }
+  .topo h1 { font-size: 22px; margin: 0 0 4px; }
+  .topo p { margin: 0; color: #5b6475; font-size: 14px; }
+  .aviso { max-width: 1068px; margin: 10px auto 0; padding: 10px 16px; border-radius: 10px; font-size: 13px; }
+  .aviso.carregando { background: #eef7f6; color: #0b5f58; }
+  .aviso.modo { background: #fff4ec; color: #8a3a0c; }
+  .aviso.erro { background: #fdecec; color: #8f1d1d; }
+  .area { max-width: 1100px; margin: 12px auto; padding: 0 16px; }
+  .voc-wrap { max-width: none; min-height: 260px; }
+  .entrada { display: flex; gap: 8px; margin-top: 12px; }
+  .entrada input { flex: 1; padding: 12px 14px; border: 1px solid #d5d9e2; border-radius: 10px; font-size: 15px; }
+  .entrada input:focus { outline: 2px solid #0a8f84; border-color: #0a8f84; }
+  button { border: 0; border-radius: 10px; padding: 11px 16px; font-size: 14px; cursor: pointer; }
+  .enviar { background: #0a8f84; color: #fff; font-weight: 600; }
+  .enviar:disabled { background: #9aa3af; cursor: wait; }
+  .nova { background: #eef0f4; color: #1f2430; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { background: #eef7f6; color: #0b5f58; border: 1px solid #cfe9e6; border-radius: 999px; padding: 7px 12px; font-size: 13px; }
+  .pensando { color: #5b6475; font-size: 14px; padding: 8px 4px; }
+  .rodape { max-width: 1100px; margin: 0 auto 24px; padding: 0 16px; color: #9aa3af; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="topo">
+    <h1>💬 Analista VoC</h1>
+    <p>Pergunte sobre a experiência dos clientes da Olist. As respostas citam as avaliações usadas como evidência.</p>
+  </div>
+  <div id="aviso" class="aviso carregando">Carregando os modelos e o índice de 40 mil avaliações…</div>
+  <div class="area">
+    <div class="voc-wrap"><div id="conversa"><div class="voc-empty">Faça uma pergunta ou clique numa sugestão abaixo.</div></div>
+      <div id="pensando" class="pensando" hidden>⏳ O agente está buscando evidências… (no plano gratuito do Gemini, pode levar alguns segundos)</div>
+    </div>
+    <div class="entrada">
+      <input id="pergunta" placeholder="Ex.: O que os clientes reclamam quando o pedido atrasa?" maxlength="600" autocomplete="off">
+      <button id="enviar" class="enviar">Perguntar</button>
+      <button id="nova" class="nova" title="Apaga a memória desta conversa">Nova conversa</button>
+    </div>
+    <div id="chips" class="chips"></div>
+  </div>
+  <div class="rodape">Voice of Customer Intelligence com RAG · Tech Challenge Fase 4 · FIAP · busca híbrida + re-ranking, agente ReAct e Gemini</div>
+<script>
+  const SUGESTOES = {{SUGESTOES}};
+  let sessao = Math.random().toString(16).slice(2, 10);
+  let pronto = false, primeira = true;
+  const $ = (id) => document.getElementById(id);
+
+  function aviso(texto, classe) { const a = $("aviso"); a.textContent = texto; a.className = "aviso " + classe; a.hidden = !texto; }
+
+  async function acompanharCarga() {
+    try {
+      const e = await (await fetch("api/estado")).json();
+      if (e.erro) { aviso("Erro ao carregar: " + e.erro + " (veja a aba Logs do app).", "erro"); return; }
+      if (!e.pronto) { aviso("Carregando: " + e.etapa + "… (" + e.segundos + " s)", "carregando"); setTimeout(acompanharCarga, 2000); return; }
+      pronto = true;
+      if (e.modo_llm && !e.modo_llm.startsWith("Gemini")) aviso("Modo reduzido: " + e.modo_llm + ".", "modo"); else aviso("", "");
+    } catch (err) { setTimeout(acompanharCarga, 3000); }
+  }
+
+  async function perguntar(texto) {
+    texto = (texto || $("pergunta").value).trim();
+    if (!texto || !pronto) return;
+    $("pergunta").value = ""; $("enviar").disabled = true; $("pensando").hidden = false;
+    try {
+      const r = await fetch("api/perguntar", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ pergunta: texto, sessao }) });
+      const d = await r.json();
+      if (primeira) { $("conversa").innerHTML = ""; primeira = false; }
+      $("conversa").insertAdjacentHTML("beforeend", d.html || ('<div class="voc-bot">⚠️ ' + (d.erro || "Erro inesperado.") + "</div>"));
+      $("conversa").lastElementChild.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      $("conversa").insertAdjacentHTML("beforeend", '<div class="voc-bot">⚠️ Não foi possível falar com o servidor.</div>');
+    } finally { $("enviar").disabled = false; $("pensando").hidden = true; $("pergunta").focus(); }
+  }
+
+  $("enviar").onclick = () => perguntar();
+  $("pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter") perguntar(); });
+  $("nova").onclick = async () => {
+    await fetch("api/nova_conversa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessao }) });
+    sessao = Math.random().toString(16).slice(2, 10); primeira = true;
+    $("conversa").innerHTML = '<div class="voc-empty">Nova conversa. Faça uma pergunta ou clique numa sugestão abaixo.</div>';
+  };
+  SUGESTOES.forEach((s) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = s; b.onclick = () => perguntar(s); $("chips").appendChild(b); });
+  acompanharCarga();
+</script>
+</body>
+</html>

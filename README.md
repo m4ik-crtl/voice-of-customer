@@ -10,7 +10,7 @@ Um analista virtual que responde, em linguagem natural, perguntas de gestores so
 
 ### 🎬 Vídeo de apresentação
 
-<a href="COLE_AQUI_O_LINK_DO_VIDEO"><img src="docs/img/capa_video.png" alt="Capa do vídeo de apresentação — clique para assistir" width="600"></a>
+<a href="https://youtu.be/8hw08yx8kho"><img src="docs/img/capa_video.png" alt="Capa do vídeo de apresentação — clique para assistir" width="600"></a>
 
 **[▶ Assistir ao vídeo (até 7 minutos)](https://youtu.be/8hw08yx8kho)** · [Slides em PDF](apresentacao/apresentacao_voc_rag.pdf) · [PowerPoint](apresentacao/apresentacao_voc_rag.pptx)
 
@@ -39,6 +39,7 @@ Um analista virtual que responde, em linguagem natural, perguntas de gestores so
 15. [Estrutura do repositório](#15-estrutura-do-repositório)
 16. [Limitações e próximos passos](#16-limitações-e-próximos-passos)
 17. [Conteúdo da Fase 4 aplicado](#17-conteúdo-da-fase-4-aplicado)
+18. [Bônus: o Analista VoC como Databricks App](#18-bônus-o-analista-voc-como-databricks-app)
 
 ---
 
@@ -314,6 +315,8 @@ Exemplo real (execução oficial, sessão `c23d3e68`):
 
 A conversa completa está em [`docs/exemplos_perguntas_respostas.md`](docs/exemplos_perguntas_respostas.md#parte-2--conversa-com-o-agente-analista-voc-notebook-07).
 
+> **Bônus:** o mesmo agente também pode ser publicado como uma aplicação web, com link próprio, pelo notebook 08. Veja a [seção 18](#18-bônus-o-analista-voc-como-databricks-app).
+
 ---
 
 ## 10. Avaliação quantitativa
@@ -417,6 +420,7 @@ Trecho de uma resposta real:
 | Credenciais em `credenciais.txt` | Widgets do Databricks | O Databricks grava o valor dos widgets nos metadados do notebook, e eles iriam para o Git |
 | Módulo `src/voc_rag` compartilhado | Código só nos notebooks | Avaliação, pipeline e chat usam o mesmo código |
 | Agente com ferramentas de contagem e KPIs | Só RAG | O RAG recupera exemplos, não conta ocorrências. Perguntas de frequência precisam de outra ferramenta |
+| Agente publicado como Databricks App (bônus) | Model Serving | É a recomendação da Databricks para agentes com várias etapas, ferramentas, memória e interface; o Model Serving fica para os modelos que o agente chama |
 | Implementação própria (sem LangChain) | LangChain / LangGraph | Menos dependências no serverless gratuito e controle total das travas; o LangSmith é usado no tracing do mesmo jeito |
 
 ---
@@ -455,6 +459,7 @@ O arquivo está no `.gitignore` e nunca vai para o GitHub. Todos os notebooks o 
 | `05_pipeline_rag_e_guardrails` | Demonstração com 12 perguntas | Alguns minutos, por causa dos limites do plano gratuito do Gemini |
 | `06_avaliacao_rag` | Avaliação das 4 estratégias e da geração | Muitas chamadas ao juiz; os julgamentos ficam em cache numa tabela Delta |
 | `07_chat_analista_voc` | Chat com o agente | Faça as suas perguntas na interface |
+| `08_app_analista_voc` (bônus, opcional) | Publica o chat como Databricks App | Veja a [seção 18](#18-bônus-o-analista-voc-como-databricks-app) |
 
 Sem a chave do Gemini, os notebooks 05 e 07 funcionam em modo extrativo (sem texto gerado) e o 06 não roda o juiz.
 
@@ -478,7 +483,8 @@ voice-of-customer/
 │   ├── 04_embeddings_e_faiss.ipynb
 │   ├── 05_pipeline_rag_e_guardrails.ipynb
 │   ├── 06_avaliacao_rag.ipynb
-│   └── 07_chat_analista_voc.ipynb
+│   ├── 07_chat_analista_voc.ipynb
+│   └── 08_app_analista_voc.ipynb     # bônus: publica o chat como Databricks App
 ├── src/voc_rag/                  # código compartilhado pelos notebooks
 │   ├── config.py                 # localização do repositório e leitura das credenciais
 │   ├── busca.py                  # BM25, busca vetorial, RRF e re-ranking
@@ -491,7 +497,13 @@ voice-of-customer/
 │   ├── observabilidade.py        # LangSmith e logs Delta
 │   ├── artefatos.py              # carga do índice e montagem dos componentes
 │   ├── exportacao.py             # CSVs em dados/
-│   └── graficos.py               # gráficos em docs/img/
+│   ├── graficos.py               # gráficos em docs/img/
+│   └── onnx_modelos.py           # modelos em ONNX para o app (sem PyTorch)
+├── app/                          # bônus: Databricks App (FastAPI + página do chat)
+│   ├── app.py
+│   ├── app.yaml
+│   ├── requirements.txt
+│   └── static/index.html
 ├── avaliacao/golden_set.json     # 30 perguntas de referência
 ├── dados/                        # camadas e resultados exportados em CSV
 │   ├── bronze/  silver/  gold/
@@ -536,7 +548,49 @@ voice-of-customer/
 | IA Generativa — Ética, viés e segurança | Guardrails de injection, bloqueio de dados pessoais (LGPD), mascaramento, recusa sem evidência |
 | LangChain — Vector Databases e Memória | FAISS, memória da conversa, histórico na interpretação |
 | LangChain — Integrations | LangSmith para tracing, ferramentas do agente sobre tabelas Delta |
-| Redes Neurais — MLOps | MLflow, logs Delta, versionamento de prompts e golden set, avaliação reprodutível |
+| Redes Neurais — MLOps, Deploy e Tendências | MLflow, logs Delta, versionamento de prompts e golden set, avaliação reprodutível; bônus: agente publicado como Databricks App, com modelos exportados para ONNX |
+
+---
+
+## 18. Bônus: o Analista VoC como Databricks App
+
+> Feito depois da gravação do vídeo, por isso não aparece nele.
+
+O chat do notebook 07 também pode ser publicado como uma **aplicação web** no Databricks, com link próprio e sem abrir notebook. É a forma que a Databricks recomenda para agentes novos. Um agente com várias etapas, ferramentas, memória de conversa e interface é código Python comum, versionado no Git. O **Model Serving** continua sendo o lugar dos modelos que o agente chama.
+
+```mermaid
+flowchart LR
+    U([Gestor no navegador]) --> APP[Databricks App<br/>FastAPI + página do chat]
+    APP --> AG[AgenteVoC + PipelineVoC<br/>mesmo módulo voc_rag]
+    AG --> ONNX[Embeddings e re-ranking<br/>em ONNX]
+    AG --> GEM[Gemini]
+    APP -. service principal .-> VOL[(Volume UC<br/>índice, base Gold, KPIs, modelos)]
+    APP -. recurso de segredo .-> SEC[(Escopo de segredos<br/>voc_rag)]
+```
+
+**Como publicar:** execute o notebook [`08_app_analista_voc`](notebooks/08_app_analista_voc.ipynb) depois do 04. Ele:
+1. exporta para o Volume a base Gold, os KPIs e os dois modelos convertidos para **ONNX**, conferindo que as saídas batem com as do `sentence-transformers`;
+2. guarda as chaves do `credenciais.txt` num escopo de segredos (`voc_rag`);
+3. monta a pasta de publicação com [`app/`](app) e uma cópia de `src/voc_rag`, e gera o `app.yaml`;
+4. cria o app com os recursos de que ele precisa (leitura do Volume e dos segredos), publica o código e mostra o link.
+
+Não é preciso instalar a CLI do Databricks: o notebook usa o SDK com o seu próprio login.
+
+**O que muda em relação ao notebook 07:**
+
+| Notebook 07 | App |
+|---|---|
+| `sentence-transformers` com PyTorch | Os mesmos modelos em ONNX, só com `onnxruntime`. Na conversão, o cosseno entre os embeddings foi 1,000000 e a diferença máxima no re-ranking, 0,000003 |
+| Artefatos lidos direto do Volume | Baixados do Volume pela API de arquivos, com o service principal do app |
+| Chaves no `credenciais.txt` | Chaves num escopo de segredos, entregues ao app por `valueFrom` |
+| Logs em tabela Delta | Logs na aba **Logs** do app (uma linha `turno {...}` por pergunta) e traces no LangSmith |
+| Widgets no notebook | Página web em tema claro, com sugestões, memória da conversa e as citações destacadas |
+
+**Configuração fora do código:** o recurso é declarado no app, chega ao `app.yaml` por `valueFrom` e ao código por `os.environ`. **Identidade própria:** o app tem um service principal com acesso só ao Volume e aos segredos declarados.
+
+**Limites do Free Edition:** até 3 apps por conta. Cada app para sozinho 24 horas depois de iniciado ou publicado; para religar, clique em **Start** na página do app ou execute a última célula do notebook 08. Os apps têm 2 vCPUs e 6 GB de RAM: no teste local, o Analista VoC usou cerca de 2 GB e ficou pronto em cerca de 20 segundos, sem contar o download de aproximadamente 1 GB do Volume.
+
+**Se o app não alcançar a API do Gemini:** o acesso de saída dos apps no Free Edition é restrito a alguns domínios. Nesse caso, a página avisa e o agente continua respondendo com o roteador por regras e respostas extrativas: as mesmas buscas, filtros, contagens e citações, sem texto gerado.
 
 ---
 

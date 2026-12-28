@@ -1,0 +1,139 @@
+"""Versões leves (ONNX) dos dois modelos do pipeline, para rodar fora do notebook (Databricks App).
+
+Por quê: o app do Free Edition tem 2 vCPUs e 6 GB de RAM e acesso restrito à internet. O sentence-transformers
+puxa o PyTorch (vários GB) e baixa os modelos do Hugging Face na primeira execução. Aqui:
+
+- `exportar_modelos_onnx(pasta)` roda NO NOTEBOOK (onde o PyTorch já está instalado): converte o modelo de
+  embeddings e o cross-encoder para ONNX e salva junto com os tokenizadores numa pasta do Volume;
+- `EmbedderONNX` e `RerankerONNX` rodam NO APP só com onnxruntime + tokenizers (dezenas de MB) e têm a mesma
+  interface usada por `busca.BuscadorVoC` (`encode` e `predict`), então o resto do código não muda.
+"""
+import json
+import os
+
+import numpy as np
+
+from .artefatos import EMBED_MODEL_NAME, RERANKER_PADRAO
+
+PASTA_EMBED, PASTA_RERANK = "embed_onnx", "rerank_onnx"
+MAX_LEN_EMBED, MAX_LEN_RERANK = 128, 512
+
+
+# ---------------------------------------------------------------- exportação (notebook)
+def exportar_modelos_onnx(pasta_destino: str, verificar: bool = True) -> dict:
+    """Converte os dois modelos para ONNX em `pasta_destino` (ex.: o Volume) e confere se as saídas batem."""
+    import shutil
+    import tempfile
+
+    import torch
+    from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
+
+    tmp = tempfile.mkdtemp(prefix="voc_onnx_")   # gera em disco local e copia: o Volume não aceita escrita parcial
+    saida = {}
+    for nome, repo, classe, max_len in [(PASTA_EMBED, EMBED_MODEL_NAME, AutoModel, MAX_LEN_EMBED),
+                                        (PASTA_RERANK, RERANKER_PADRAO, AutoModelForSequenceClassification, MAX_LEN_RERANK)]:
+        local = os.path.join(tmp, nome)
+        os.makedirs(local, exist_ok=True)
+        tok = AutoTokenizer.from_pretrained(repo)
+        modelo = classe.from_pretrained(repo).eval()
+        tok.save_pretrained(local)           # gera tokenizer.json (tokenizador "fast"), lido pela lib tokenizers
+        exemplo = tok(["texto de exemplo", "outro exemplo um pouco maior"], padding=True, return_tensors="pt")
+        nome_saida = "last_hidden_state" if nome == PASTA_EMBED else "logits"
+        class _Embrulho(torch.nn.Module):   # passa os argumentos pelo nome (a ordem muda entre versões do transformers)
+            def __init__(self, m, campo):
+                super().__init__()
+                self.m, self.campo = m, campo
+
+            def forward(self, input_ids, attention_mask):
+                return getattr(self.m(input_ids=input_ids, attention_mask=attention_mask), self.campo)
+
+        torch.onnx.export(
+            _Embrulho(modelo, nome_saida).eval(), (exemplo["input_ids"], exemplo["attention_mask"]),
+            os.path.join(local, "model.onnx"),
+            input_names=["input_ids", "attention_mask"], output_names=[nome_saida],
+            dynamic_axes={"input_ids": {0: "lote", 1: "tokens"}, "attention_mask": {0: "lote", 1: "tokens"},
+                          nome_saida: {0: "lote"}},
+            opset_version=17, dynamo=False)
+        with open(os.path.join(local, "voc_onnx.json"), "w", encoding="utf-8") as f:
+            json.dump({"modelo_origem": repo, "max_len": max_len, "saida": nome_saida}, f)
+        destino = os.path.join(pasta_destino, nome)
+        os.makedirs(destino, exist_ok=True)
+        for arq in os.listdir(local):
+            shutil.copy2(os.path.join(local, arq), os.path.join(destino, arq))
+        tam = sum(os.path.getsize(os.path.join(destino, a)) for a in os.listdir(destino)) / 1e6
+        saida[nome] = round(tam, 1)
+        print(f"✅ {repo} → {destino} ({tam:.0f} MB)")
+    if verificar:
+        saida.update(verificar_equivalencia(pasta_destino))
+    shutil.rmtree(tmp, ignore_errors=True)
+    return saida
+
+
+def verificar_equivalencia(pasta: str) -> dict:
+    """Compara as saídas ONNX com as do sentence-transformers em frases da própria base."""
+    from sentence_transformers import CrossEncoder, SentenceTransformer
+    frases = ["Produto chegou antes do prazo, recomendo!", "não veio a nota fiscal e o vendedor não responde",
+              "A voltagem estava errada, tive que devolver", "ótimo"]
+    pares = [("produto chegou atrasado", f) for f in frases]
+    st = SentenceTransformer(EMBED_MODEL_NAME).encode(frases, normalize_embeddings=True)
+    ox = EmbedderONNX(os.path.join(pasta, PASTA_EMBED)).encode(frases, normalize_embeddings=True)
+    cos_min = float(np.min(np.sum(st * ox, axis=1)))
+    ce = np.asarray(CrossEncoder(RERANKER_PADRAO).predict(pares, show_progress_bar=False), dtype="float32")
+    ro = RerankerONNX(os.path.join(pasta, PASTA_RERANK)).predict(pares)
+    dif = float(np.max(np.abs(ce - ro)))
+    ok = cos_min > 0.9999 and dif < 1e-3
+    print(f"{'✅' if ok else '⚠️'} Equivalência ONNX × sentence-transformers: cosseno mínimo {cos_min:.6f} · "
+          f"diferença máxima no re-ranking {dif:.5f}")
+    if not ok:
+        raise ValueError("As saídas ONNX divergem dos modelos originais: não publique o app com estes arquivos.")
+    return {"cosseno_minimo": cos_min, "dif_rerank": dif}
+
+
+# ---------------------------------------------------------------- inferência (app)
+class _BaseONNX:
+    def __init__(self, pasta: str):
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+        with open(os.path.join(pasta, "voc_onnx.json"), encoding="utf-8") as f:
+            self.meta = json.load(f)
+        self.tok = Tokenizer.from_file(os.path.join(pasta, "tokenizer.json"))
+        self.tok.enable_truncation(max_length=self.meta["max_len"])
+        pad_id = self.tok.token_to_id("<pad>")
+        self.tok.enable_padding(pad_id=pad_id if pad_id is not None else 1, pad_token="<pad>")
+        opcoes = ort.SessionOptions()
+        opcoes.intra_op_num_threads = max(1, (os.cpu_count() or 2))
+        self.sessao = ort.InferenceSession(os.path.join(pasta, "model.onnx"), opcoes, providers=["CPUExecutionProvider"])
+
+    def _rodar(self, codificados):
+        ids = np.array([c.ids for c in codificados], dtype="int64")
+        mask = np.array([c.attention_mask for c in codificados], dtype="int64")
+        return self.sessao.run(None, {"input_ids": ids, "attention_mask": mask})[0], mask
+
+
+class EmbedderONNX(_BaseONNX):
+    """Mesma interface de SentenceTransformer.encode (pooling pela média, como o modelo original)."""
+
+    def encode(self, textos, normalize_embeddings=True, convert_to_numpy=True, batch_size=64, show_progress_bar=False, **_):
+        textos = [textos] if isinstance(textos, str) else list(textos)
+        saida = []
+        for i in range(0, len(textos), batch_size):
+            h, mask = self._rodar(self.tok.encode_batch(textos[i:i + batch_size]))
+            m = mask[..., None].astype("float32")
+            v = (h * m).sum(axis=1) / np.clip(m.sum(axis=1), 1e-9, None)
+            if normalize_embeddings:
+                v = v / np.clip(np.linalg.norm(v, axis=1, keepdims=True), 1e-12, None)
+            saida.append(v.astype("float32"))
+        return np.vstack(saida) if saida else np.zeros((0, 384), dtype="float32")
+
+
+class RerankerONNX(_BaseONNX):
+    """Mesma interface de CrossEncoder.predict (devolve o logit, como o CrossEncoder com um rótulo)."""
+
+    def predict(self, pares, batch_size=32, show_progress_bar=False, **_):
+        pares = list(pares)
+        saida = []
+        for i in range(0, len(pares), batch_size):
+            lote = pares[i:i + batch_size]
+            logits, _ = self._rodar(self.tok.encode_batch([(a, b) for a, b in lote]))
+            saida.append(logits[:, 0].astype("float32"))
+        return np.concatenate(saida) if saida else np.zeros(0, dtype="float32")
