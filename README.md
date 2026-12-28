@@ -12,7 +12,7 @@ Um analista virtual que responde, em linguagem natural, perguntas de gestores so
 
 <a href="https://youtu.be/8hw08yx8kho"><img src="docs/img/capa_video.png" alt="Capa do vídeo de apresentação — clique para assistir" width="600"></a>
 
-**[▶ Assistir ao vídeo (até 7 minutos)](https://youtu.be/xFvmdGpk10Y)** · [Slides em PDF](apresentacao/apresentacao_voc_rag.pdf) · [PowerPoint](apresentacao/apresentacao_voc_rag.pptx)
+**[▶ Assistir ao vídeo (até 7 minutos)](https://www.youtube.com/watch?v=xFvmdGpk10Y)** · [Slides em PDF](apresentacao/apresentacao_voc_rag.pdf) · [PowerPoint](apresentacao/apresentacao_voc_rag.pptx)
 
 </td>
 </tr>
